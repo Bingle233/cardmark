@@ -1,0 +1,1478 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   导入 Google Fonts - 中文字体和特殊字体
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@400;700&family=Ma+Shan+Zheng&family=ZCOOL+XiaoWei&family=Nunito:wght@400;600;700&family=Fira+Code:wght@400;600&display=swap');
+
+/* ============================================================
+   导入霞鹜文楷 (LXGW WenKai) - 开源楷体字体
+   基于 FONTWORKS Klee One 衍生的开源中文字体
+   适用于屏幕阅读，兼具仿宋和楷体的特点
+   ============================================================ */
+@import url('https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.min.css');
+
+/* ============================================================
+   主题 CSS 变量定义
+   
+   架构说明：
+   - :root 定义默认亮色主题变量
+   - [data-theme='dark'] 覆盖为暗色主题
+   - 新增主题只需添加 [data-theme='主题名'] 块即可
+   - 所有组件通过 Tailwind 类名引用变量，无需修改组件代码
+   ============================================================ */
+
+/* ========== 暖银主题（默认）==========
+   融合暖纸的温润质感与银色现代的清晰层次
+   色彩哲学：暖白为底，冷灰为阶，琥珀为缀
+   风格特点：既有书卷温度，又有现代精致感
+   ============================================================ */
+:root {
+  /* --- 字体族 CSS 变量（通过 JS 动态设置）--- */
+  --font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  
+  /* --- 基础色板 cream（暖白为底，银灰为阶）--- */
+  --cream-50: #FBFAF8;
+  --cream-100: #F5F4F0;
+  --cream-200: #EDECE8;
+  --cream-300: #E0DFDA;
+  --cream-400: #C8C7C2;
+  --cream-500: #A8A7A2;
+
+  /* --- 强调色板 primary（琥珀铜墨 + 石板灰融合）--- */
+  --primary-50: #FDF7F0;
+  --primary-100: #F5EDE0;
+  --primary-200: #E8D8C8;
+  --primary-300: #D4B896;
+  --primary-400: #B89868;
+  --primary-500: #9A7A50;
+  --primary-600: #7A6240;
+  --primary-700: #5C4A32;
+  --primary-800: #403428;
+  --primary-900: #28221C;
+
+  /* --- 卡片类型色（现代清晰配色）--- */
+  --type-text: #5A8A4A;
+  --type-markdown: #5A7EC8;
+  --type-image: #C85A4A;
+  --type-board: #B88840;
+  --type-kanban: #4A9A8A;
+
+  /* --- 标题栏背景色（基于类型色的极浅版本）--- */
+  --header-text: #F0F5EE;
+  --header-markdown: #EEF2FA;
+  --header-image: #FAEEEC;
+  --header-board: #FAF5E8;
+  --header-kanban: #ECF5F3;
+
+  /* --- 阴影色基准（RGB 格式方便组合）--- */
+  --shadow-color-rgb: 100, 100, 95;
+
+  /* --- 编辑器专用色 --- */
+  --editor-text: #3A3830;
+  --editor-text-secondary: #5A5850;
+  --editor-text-muted: #8A8880;
+  --editor-bg-edit: #FBFAF8;
+  --editor-code-bg: #F0EEEA;
+  --editor-code-text: #C85050;
+  --editor-h1: #2A2820;
+  --editor-h2: #B85040;
+  --editor-h3: #4A8A7A;
+  --editor-h4: #B88840;
+  --editor-h5: #5A7EC8;
+  --editor-h6: #8A8880;
+  --editor-link: #9A6A30;
+  --editor-link-hover: #7A5230;
+  --editor-strong: #6A5818;
+  --editor-em: #5A8A4A;
+  --editor-blockquote-bg: #F5F4F0;
+  --editor-blockquote-border: #D0CFCA;
+  --editor-blockquote-text: #8A8880;
+  --editor-table-header-bg: #F0EEEA;
+  --editor-table-header-text: #3A3830;
+  --editor-table-border: #E0DFDA;
+  --editor-table-cell-text: #5A5850;
+  --editor-hr-border: #E0DFDA;
+  --editor-pre-bg: #F0EEEA;
+  --editor-pre-text: #3A3830;
+
+  /* --- 白板画布背景色 --- */
+  --board-bg: #F0EEEA;
+  --board-grid-line: #E0DFDA;
+  --board-dot: #C8C7C2;
+
+  /* --- 白板选中框背景（半透明）--- */
+  --selection-bg: rgba(154, 122, 80, 0.1);
+
+  /* --- 卡片选中边框色（用于 card-selected 阴影）--- */
+  --selection-ring: rgba(154, 122, 80, 0.3);
+
+  /* --- 卡片内容区背景（替代死白 bg-white）--- */
+  --card-content-bg: #FBFAF8;
+
+  /* --- 危险色（替代硬编码 red-*）--- */
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-400: #F87171;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+
+  /* --- 成功色（替代硬编码 green-*）--- */
+  --success-50: #F0FDF4;
+  --success-400: #4ADE80;
+  --success-500: #22C55E;
+
+  /* --- 卡片边框颜色 --- */
+  --card-border-color: #E0DFDA;
+
+  /* --- 三层边框宽度体系 --- */
+  /* 外层：主窗口边框 */
+  --border-width-outer: 2px;
+  /* 中层：标题栏、侧边栏、工具栏 */
+  --border-width-middle: 1px;
+  /* 内层：卡片边框 */
+  --border-width-inner: 1px;
+  --card-border-style: solid;
+
+  /* --- 标题栏底边框宽度（兼容旧变量，映射到中层）--- */
+  --header-border-width: var(--border-width-middle);
+
+  /* --- 卡片边框宽度（兼容旧变量，映射到内层）--- */
+  --card-border-width: var(--border-width-inner);
+
+  /* --- 卡片圆角 --- */
+  --card-radius: 12px;
+  --card-radius-sm: 10px;
+
+  /* --- UI元素边框颜色（标题栏、侧边栏、工具栏等）--- */
+  --ui-border-color: #E0DFDA;
+
+  /* --- 通用语义色 --- */
+  --color-scheme: light;
+}
+
+/* ============================================================
+   主题 2 · 薄雾森林（Forest Mist）
+   色彩哲学：晨雾林间，鼠尾草绿与苔藓色调，自然沉静
+   风格特点：柔绿主色、低饱和度、舒适自然
+   ============================================================ */
+[data-theme='forest'] {
+  --cream-50: #f8faf7;
+  --cream-100: #f2f6f0;
+  --cream-200: #e8efe4;
+  --cream-300: #d8e3d2;
+  --cream-400: #bcd0b0;
+  --cream-500: #9ab88c;
+
+  --primary-50: #f4f8f2;
+  --primary-100: #e6f0e0;
+  --primary-200: #cee2c0;
+  --primary-300: #a8c894;
+  --primary-400: #7a9e60;
+  --primary-500: #5c8040;
+  --primary-600: #4a6a34;
+  --primary-700: #3c5628;
+  --primary-800: #2e4420;
+  --primary-900: #223418;
+
+  --type-text: #5c8040;
+  --type-markdown: #5b8cc0;
+  --type-image: #8b6b9e;
+  --type-board: #c0805c;
+  --type-kanban: #4b9e8a;
+
+  --header-text: #f0f4ed;
+  --header-markdown: #eef4f9;
+  --header-image: #f4f0f7;
+  --header-board: #faf3ed;
+  --header-kanban: #edf6f3;
+
+  --shadow-color-rgb: 80, 100, 60;
+
+  --editor-text: #3a4a30;
+  --editor-text-secondary: #5a6a4a;
+  --editor-text-muted: #7a8a6a;
+  --editor-bg-edit: #f8faf7;
+  --editor-code-bg: #e8efe4;
+  --editor-code-text: #b84a4a;
+  --editor-h1: #2e3a24;
+  --editor-h2: #6a8a40;
+  --editor-h3: #4a8060;
+  --editor-h4: #8a7a40;
+  --editor-h5: #5a78a8;
+  --editor-h6: #7a8a6a;
+  --editor-link: #4a7a30;
+  --editor-link-hover: #3a6428;
+  --editor-strong: #6a7a20;
+  --editor-em: #5a8a4a;
+  --editor-blockquote-bg: #f2f6f0;
+  --editor-blockquote-border: #9ab88c;
+  --editor-blockquote-text: #5a6a4a;
+  --editor-table-header-bg: #e8efe4;
+  --editor-table-header-text: #3a4a30;
+  --editor-table-border: #bcd0b0;
+  --editor-table-cell-text: #5a6a4a;
+  --editor-hr-border: #bcd0b0;
+  --editor-pre-bg: #e8efe4;
+  --editor-pre-text: #3a4a30;
+
+  --board-bg: #eaf0e5;
+  --board-grid-line: #d0dcc8;
+  --board-dot: #a8b898;
+
+  --selection-bg: rgba(92, 128, 64, 0.12);
+
+  /* --- 卡片选中边框色 --- */
+  --selection-ring: rgba(92, 128, 64, 0.3);
+
+  --card-radius: 16px;
+  --card-radius-sm: 12px;
+
+  /* --- 卡片内容区背景 --- */
+  --card-content-bg: #f8faf7;
+
+  /* --- 危险色 --- */
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-400: #F87171;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+
+  /* --- 成功色 --- */
+  --success-50: #F0FDF4;
+  --success-400: #4ADE80;
+  --success-500: #22C55E;
+
+  /* --- 卡片边框颜色 --- */
+  --card-border-color: #d8e3d2;
+
+  /* --- 三层边框宽度体系 --- */
+  --border-width-outer: 2px;
+  --border-width-middle: 1px;
+  --border-width-inner: 1px;
+  --card-border-style: solid;
+
+  /* --- 兼容旧变量 --- */
+  --header-border-width: var(--border-width-middle);
+  --card-border-width: var(--border-width-inner);
+
+  /* --- UI元素边框颜色 --- */
+  --ui-border-color: #d8e3d2;
+
+  --color-scheme: light;
+}
+
+/* ============================================================
+   主题 3 · 包豪斯（Bauhaus）
+   色彩哲学：Form Follows Function，大胆直接，高对比度
+   风格特点：无圆角、粗边框、偏移阴影、三原色色块
+   灵感来源：划词工具 .theme-light-bauhaus 新粗野主义
+   ============================================================ */
+[data-theme='bauhaus'] {
+  /* --- 基础色板 cream（暖白→纯黑，高对比）--- */
+  --cream-50: #f5f0e8;
+  --cream-100: #ece7dd;
+  --cream-200: #e0dace;
+  --cream-300: #d0c8b8;
+  --cream-400: #b0a890;
+  --cream-500: #1a1a1a;
+
+  /* --- 强调色板 primary（包豪斯黄）--- */
+  --primary-50: #fffbe6;
+  --primary-100: #fff7cc;
+  --primary-200: #ffee99;
+  --primary-300: #ffe066;
+  --primary-400: #ffd633;
+  --primary-500: #ffcc00;
+  --primary-600: #e6b800;
+  --primary-700: #cc9f00;
+  --primary-800: #997700;
+  --primary-900: #664f00;
+
+  /* --- 卡片类型色（三原色分配）--- */
+  --type-text: #e63b2e;
+  --type-markdown: #0055ff;
+  --type-image: #ffcc00;
+  --type-board: #1a1a1a;
+  --type-kanban: #e63b2e;
+
+  /* --- 标题栏背景色 --- */
+  --header-text: #fde8e6;
+  --header-markdown: #e8eeff;
+  --header-image: #fffbe6;
+  --header-board: #e8e8e8;
+  --header-kanban: #fde8e6;
+
+  /* --- 阴影色基准 --- */
+  --shadow-color-rgb: 26, 26, 26;
+
+  /* --- 编辑器专用色 --- */
+  --editor-text: #1a1a1a;
+  --editor-text-secondary: #4a4a4a;
+  --editor-text-muted: #6a6a6a;
+  --editor-bg-edit: #f5f0e8;
+  --editor-code-bg: #1a1a1a;
+  --editor-code-text: #ffcc00;
+  --editor-h1: #1a1a1a;
+  --editor-h2: #e63b2e;
+  --editor-h3: #0055ff;
+  --editor-h4: #ffcc00;
+  --editor-h5: #6a6a6a;
+  --editor-h6: #8a8a8a;
+  --editor-link: #0055ff;
+  --editor-link-hover: #0044cc;
+  --editor-strong: #1a1a1a;
+  --editor-em: #e63b2e;
+  --editor-blockquote-bg: #ece7dd;
+  --editor-blockquote-border: #1a1a1a;
+  --editor-blockquote-text: #4a4a4a;
+  --editor-table-header-bg: #1a1a1a;
+  --editor-table-header-text: #f5f0e8;
+  --editor-table-border: #1a1a1a;
+  --editor-table-cell-text: #1a1a1a;
+  --editor-hr-border: #1a1a1a;
+  --editor-pre-bg: #1a1a1a;
+  --editor-pre-text: #ffcc00;
+
+  /* --- 白板画布背景色 --- */
+  --board-bg: #f5f0e8;
+  --board-grid-line: #1a1a1a;
+  --board-dot: #1a1a1a;
+
+  /* --- 白板选中框背景 --- */
+  --selection-bg: rgba(255, 204, 0, 0.15);
+
+  /* --- 卡片选中边框色 --- */
+  --selection-ring: rgba(255, 204, 0, 0.35);
+
+  /* --- 卡片圆角（无圆角！）--- */
+  --card-radius: 0px;
+  --card-radius-sm: 0px;
+
+  /* --- 卡片内容区背景 --- */
+  --card-content-bg: #f5f0e8;
+
+  /* --- 危险色 --- */
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-400: #F87171;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+
+  /* --- 成功色 --- */
+  --success-50: #F0FDF4;
+  --success-400: #4ADE80;
+  --success-500: #22C55E;
+
+  /* --- 卡片边框颜色（包豪斯黑色边框）--- */
+  --card-border-color: #1a1a1a;
+
+  /* --- 三层边框宽度体系（包豪斯粗边框风格）--- */
+  --border-width-outer: 3px;
+  --border-width-middle: 2px;
+  --border-width-inner: 2px;
+  --card-border-style: solid;
+
+  /* --- 兼容旧变量 --- */
+  --header-border-width: var(--border-width-middle);
+  --card-border-width: var(--border-width-inner);
+
+  /* --- UI元素边框颜色（包豪斯黑色）--- */
+  --ui-border-color: #1a1a1a;
+
+  --color-scheme: light;
+}
+
+/* ============================================================
+   主题 4 · 像素工作台（Pixel Workbench）
+   色彩哲学：复古像素美学，8-bit游戏与机械终端的融合
+   风格特点：4px粗边框、硬偏移阴影、点阵纹理、90度尖角
+   灵感来源：划词工具 .theme-light-pixel 模拟工作台
+   ============================================================ */
+[data-theme='pixel'] {
+  /* --- 基础色板 cream（冷白→纯黑）--- */
+  --cream-50: #f4f4f4;
+  --cream-100: #e8e8e8;
+  --cream-200: #d4d4d4;
+  --cream-300: #b8b8b8;
+  --cream-400: #888888;
+  --cream-500: #000000;
+
+  /* --- 强调色板 primary（像素绿）--- */
+  --primary-50: #e6ffe6;
+  --primary-100: #ccffcc;
+  --primary-200: #99ff99;
+  --primary-300: #66dd66;
+  --primary-400: #33bb33;
+  --primary-500: #00aa00;
+  --primary-600: #008800;
+  --primary-700: #006600;
+  --primary-800: #004400;
+  --primary-900: #002200;
+
+  /* --- 卡片类型色（像素色系）--- */
+  --type-text: #00aa00;
+  --type-markdown: #0066cc;
+  --type-image: #cc0000;
+  --type-board: #ffcc00;
+  --type-kanban: #00aa00;
+
+  /* --- 标题栏背景色 --- */
+  --header-text: #e6ffe6;
+  --header-markdown: #e6eeff;
+  --header-image: #ffe6e6;
+  --header-board: #fffbe6;
+  --header-kanban: #e6ffe6;
+
+  /* --- 阴影色基准 --- */
+  --shadow-color-rgb: 0, 0, 0;
+
+  /* --- 编辑器专用色 --- */
+  --editor-text: #1a1a1a;
+  --editor-text-secondary: #4a4a4a;
+  --editor-text-muted: #6a6a6a;
+  --editor-bg-edit: #f4f4f4;
+  --editor-code-bg: #000000;
+  --editor-code-text: #00ff00;
+  --editor-h1: #000000;
+  --editor-h2: #cc0000;
+  --editor-h3: #0066cc;
+  --editor-h4: #ffcc00;
+  --editor-h5: #00aa00;
+  --editor-h6: #888888;
+  --editor-link: #0066cc;
+  --editor-link-hover: #004499;
+  --editor-strong: #000000;
+  --editor-em: #00aa00;
+  --editor-blockquote-bg: #e8e8e8;
+  --editor-blockquote-border: #000000;
+  --editor-blockquote-text: #4a4a4a;
+  --editor-table-header-bg: #000000;
+  --editor-table-header-text: #ffffff;
+  --editor-table-border: #000000;
+  --editor-table-cell-text: #1a1a1a;
+  --editor-hr-border: #000000;
+  --editor-pre-bg: #000000;
+  --editor-pre-text: #00ff00;
+
+  /* --- 白板画布背景色 --- */
+  --board-bg: #f4f4f4;
+  --board-grid-line: #000000;
+  --board-dot: #000000;
+
+  /* --- 白板选中框背景 --- */
+  --selection-bg: rgba(0, 170, 0, 0.15);
+
+  /* --- 卡片选中边框色 --- */
+  --selection-ring: rgba(0, 170, 0, 0.35);
+
+  /* --- 卡片圆角（无圆角！）--- */
+  --card-radius: 0px;
+  --card-radius-sm: 0px;
+
+  /* --- 卡片内容区背景 --- */
+  --card-content-bg: #f4f4f4;
+
+  /* --- 危险色 --- */
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-400: #F87171;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+
+  /* --- 成功色 --- */
+  --success-50: #F0FDF4;
+  --success-400: #4ADE80;
+  --success-500: #22C55E;
+
+  /* --- 卡片边框颜色（像素纯黑边框）--- */
+  --card-border-color: #000000;
+
+  /* --- 三层边框宽度体系（像素粗边框风格）--- */
+  --border-width-outer: 3px;
+  --border-width-middle: 2px;
+  --border-width-inner: 2px;
+  --card-border-style: solid;
+
+  /* --- 兼容旧变量 --- */
+  --header-border-width: var(--border-width-middle);
+  --card-border-width: var(--border-width-inner);
+
+  /* --- UI元素边框颜色（像素纯黑）--- */
+  --ui-border-color: #000000;
+
+  --color-scheme: light;
+}
+
+/* ============================================================
+   主题 5 · 紧凑贯通（Compact Flow）
+   色彩哲学：The Monolith Flow，高密度、编辑感、无边界
+   风格特点：无分隔线、色调层次、紧凑排版、极轻阴影
+   灵感来源：划词工具 .theme-light-compact 贯通设计
+   ============================================================ */
+[data-theme='compact'] {
+  /* --- 基础色板 cream（中性灰阶）--- */
+  --cream-50: #f4f3f3;
+  --cream-100: #eeeeed;
+  --cream-200: #e2e2e0;
+  --cream-300: #c8c4c0;
+  --cream-400: #a09c98;
+  --cream-500: #787470;
+
+  /* --- 强调色板 primary（精准蓝）--- */
+  --primary-50: #f0f2fa;
+  --primary-100: #e0e4f4;
+  --primary-200: #c4cce8;
+  --primary-300: #8a9cd0;
+  --primary-400: #5a72c0;
+  --primary-500: #3b52a0;
+  --primary-600: #2a3d80;
+  --primary-700: #1e2d60;
+  --primary-800: #162048;
+  --primary-900: #0e1430;
+
+  /* --- 卡片类型色（低饱和度）--- */
+  --type-text: #516447;
+  --type-markdown: #3b52a0;
+  --type-image: #7a5a8a;
+  --type-board: #8a6a4a;
+  --type-kanban: #4a7a7a;
+
+  /* --- 标题栏背景色 --- */
+  --header-text: #f0f4ed;
+  --header-markdown: #f0f2fa;
+  --header-image: #f4f0f6;
+  --header-board: #faf3ed;
+  --header-kanban: #edf4f4;
+
+  /* --- 阴影色基准 --- */
+  --shadow-color-rgb: 43, 52, 55;
+
+  /* --- 编辑器专用色 --- */
+  --editor-text: #1a1c1c;
+  --editor-text-secondary: #4c4546;
+  --editor-text-muted: #787470;
+  --editor-bg-edit: #f4f3f3;
+  --editor-code-bg: #e2e2e0;
+  --editor-code-text: #ba1a1a;
+  --editor-h1: #1a1c1c;
+  --editor-h2: #3b52a0;
+  --editor-h3: #516447;
+  --editor-h4: #7d5a00;
+  --editor-h5: #0066aa;
+  --editor-h6: #787470;
+  --editor-link: #3b52a0;
+  --editor-link-hover: #2a3d80;
+  --editor-strong: #1a1c1c;
+  --editor-em: #516447;
+  --editor-blockquote-bg: #eeeeed;
+  --editor-blockquote-border: #c8c4c0;
+  --editor-blockquote-text: #4c4546;
+  --editor-table-header-bg: #e2e2e0;
+  --editor-table-header-text: #1a1c1c;
+  --editor-table-border: #c8c4c0;
+  --editor-table-cell-text: #4c4546;
+  --editor-hr-border: #c8c4c0;
+  --editor-pre-bg: #e2e2e0;
+  --editor-pre-text: #1a1c1c;
+
+  /* --- 白板画布背景色 --- */
+  --board-bg: #eeeeed;
+  --board-grid-line: #d4d2d0;
+  --board-dot: #b0aca8;
+
+  /* --- 白板选中框背景 --- */
+  --selection-bg: rgba(59, 82, 160, 0.1);
+
+  /* --- 卡片选中边框色 --- */
+  --selection-ring: rgba(59, 82, 160, 0.3);
+
+  /* --- 卡片圆角（紧凑小圆角）--- */
+  --card-radius: 4px;
+  --card-radius-sm: 2px;
+
+  /* --- 卡片内容区背景 --- */
+  --card-content-bg: #f4f3f3;
+
+  /* --- 危险色 --- */
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-400: #F87171;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+
+  /* --- 成功色 --- */
+  --success-50: #F0FDF4;
+  --success-400: #4ADE80;
+  --success-500: #22C55E;
+
+  /* --- 卡片边框颜色 --- */
+  --card-border-color: #c8c4c0;
+
+  /* --- 三层边框宽度体系（紧凑无边界风格）--- */
+  --border-width-outer: 1px;
+  --border-width-middle: 0px;
+  --border-width-inner: 1px;
+  --card-border-style: solid;
+
+  /* --- 兼容旧变量 --- */
+  --header-border-width: var(--border-width-middle);
+  --card-border-width: var(--border-width-inner);
+
+  /* --- UI元素边框颜色（紧凑主题）--- */
+  --ui-border-color: #c8c4c0;
+
+  --color-scheme: light;
+}
+
+/* ============================================================
+   主题 6 · 编程暗黑（IDE Dark）
+   色彩哲学：致敬代码编辑器，语法高亮配色，沉浸编码
+   风格特点：深蓝灰底、语法色强调、小圆角、专业暗色
+   ============================================================ */
+[data-theme='ide'] {
+  /* --- 基础色板 cream（深蓝灰阶，暗色主题）--- */
+  --cream-50: #1e1e2e;
+  --cream-100: #181825;
+  --cream-200: #313244;
+  --cream-300: #45475a;
+  --cream-400: #6c7086;
+  --cream-500: #a6adc8;
+
+  /* --- 强调色板 primary（IDE蓝）--- */
+  --primary-50: #1a1a30;
+  --primary-100: #22223a;
+  --primary-200: #2e2e50;
+  --primary-300: #4444a0;
+  --primary-400: #6666cc;
+  --primary-500: #89b4fa;
+  --primary-600: #74a8f7;
+  --primary-700: #5f9cf4;
+  --primary-800: #4a90f0;
+  --primary-900: #3580e8;
+
+  /* --- 卡片类型色（语法高亮色）--- */
+  --type-text: #a6e3a1;
+  --type-markdown: #89b4fa;
+  --type-image: #cba6f7;
+  --type-board: #fab387;
+  --type-kanban: #94e2d5;
+
+  /* --- 标题栏背景色（暗色带类型色微染）--- */
+  --header-text: #1a2a1e;
+  --header-markdown: #1a1e2a;
+  --header-image: #241a2a;
+  --header-board: #2a201a;
+  --header-kanban: #1a2a28;
+
+  /* --- 阴影色基准 --- */
+  --shadow-color-rgb: 0, 0, 0;
+
+  /* --- 编辑器专用色（语法高亮风格）--- */
+  --editor-text: #cdd6f4;
+  --editor-text-secondary: #a6adc8;
+  --editor-text-muted: #6c7086;
+  --editor-bg-edit: #1e1e2e;
+  --editor-code-bg: #313244;
+  --editor-code-text: #f38ba8;
+  --editor-h1: #cdd6f4;
+  --editor-h2: #89b4fa;
+  --editor-h3: #a6e3a1;
+  --editor-h4: #fab387;
+  --editor-h5: #cba6f7;
+  --editor-h6: #6c7086;
+  --editor-link: #89b4fa;
+  --editor-link-hover: #74a8f7;
+  --editor-strong: #fab387;
+  --editor-em: #a6e3a1;
+  --editor-blockquote-bg: #313244;
+  --editor-blockquote-border: #45475a;
+  --editor-blockquote-text: #a6adc8;
+  --editor-table-header-bg: #313244;
+  --editor-table-header-text: #cdd6f4;
+  --editor-table-border: #45475a;
+  --editor-table-cell-text: #a6adc8;
+  --editor-hr-border: #45475a;
+  --editor-pre-bg: #181825;
+  --editor-pre-text: #cdd6f4;
+
+  /* --- 白板画布背景色 --- */
+  --board-bg: #181825;
+  --board-grid-line: #313244;
+  --board-dot: #45475a;
+
+  /* --- 白板选中框背景 --- */
+  --selection-bg: rgba(137, 180, 250, 0.15);
+
+  /* --- 卡片选中边框色 --- */
+  --selection-ring: rgba(137, 180, 250, 0.35);
+
+  /* --- 卡片圆角（IDE紧凑小圆角）--- */
+  --card-radius: 6px;
+  --card-radius-sm: 4px;
+
+  /* --- 卡片内容区背景 --- */
+  --card-content-bg: #1e1e2e;
+
+  /* --- 危险色（暗色主题适配）--- */
+  --danger-50: #3a1a1a;
+  --danger-100: #4a2020;
+  --danger-400: #f87171;
+  --danger-500: #ef4444;
+  --danger-600: #f87171;
+
+  /* --- 成功色（暗色主题适配）--- */
+  --success-50: #1a3a2a;
+  --success-400: #4ade80;
+  --success-500: #22c55e;
+
+  /* --- 卡片边框颜色（暗色主题边框）--- */
+  --card-border-color: #45475a;
+
+  /* --- 三层边框宽度体系 --- */
+  --border-width-outer: 2px;
+  --border-width-middle: 1px;
+  --border-width-inner: 1px;
+  --card-border-style: solid;
+
+  /* --- 兼容旧变量 --- */
+  --header-border-width: var(--border-width-middle);
+  --card-border-width: var(--border-width-inner);
+
+  /* --- UI元素边框颜色（暗色主题）--- */
+  --ui-border-color: #45475a;
+
+  --color-scheme: dark;
+}
+
+/* ============================================================
+   主题 7 · 元气草莓（Sakura）
+   色彩哲学：蜜桃春樱，草莓粉红，甜美元气
+   风格特点：暖桃基底、草莓珊瑚强调、大圆角少女感
+   ============================================================ */
+[data-theme='sakura'] {
+  /* --- 基础色板 cream（暖桃粉阶）--- */
+  --cream-50: #FFFAF8;
+  --cream-100: #FFF2EF;
+  --cream-200: #FFE8E2;
+  --cream-300: #FFD4CB;
+  --cream-400: #FFBBAE;
+  --cream-500: #FF9180;
+
+  /* --- 强调色板 primary（草莓珊瑚，粉红偏红）--- */
+  --primary-50: #FFF0EE;
+  --primary-100: #FFE0DA;
+  --primary-200: #FFC8BD;
+  --primary-300: #FFA698;
+  --primary-400: #FF7B6B;
+  --primary-500: #FF5C72;
+  --primary-600: #E8475E;
+  --primary-700: #D1354A;
+  --primary-800: #B02A3E;
+  --primary-900: #8B1E30;
+
+  /* --- 卡片类型色（明艳墨彩）--- */
+  --type-text: #6EC855;
+  --type-markdown: #4DA6E8;
+  --type-image: #FF5C72;
+  --type-board: #FF8E53;
+  --type-kanban: #3ECDB8;
+
+  /* --- 标题栏背景色 --- */
+  --header-text: #F2FAEE;
+  --header-markdown: #EDF5FC;
+  --header-image: #FFF0EE;
+  --header-board: #FFF5F0;
+  --header-kanban: #ECFAF7;
+
+  /* --- 阴影色基准 --- */
+  --shadow-color-rgb: 190, 85, 95;
+
+  /* --- 编辑器专用色 --- */
+  --editor-text: #4A3038;
+  --editor-text-secondary: #6A4A55;
+  --editor-text-muted: #8A6A75;
+  --editor-bg-edit: #FFFAF8;
+  --editor-code-bg: #FFE8E2;
+  --editor-code-text: #E8475E;
+  --editor-h1: #4A3038;
+  --editor-h2: #FF5C72;
+  --editor-h3: #6EC855;
+  --editor-h4: #FF8E53;
+  --editor-h5: #4DA6E8;
+  --editor-h6: #8A6A75;
+  --editor-link: #FF5C72;
+  --editor-link-hover: #D1354A;
+  --editor-strong: #E8475E;
+  --editor-em: #6EC855;
+  --editor-blockquote-bg: #FFF2EF;
+  --editor-blockquote-border: #FFD4CB;
+  --editor-blockquote-text: #8A6A75;
+  --editor-table-header-bg: #FFE8E2;
+  --editor-table-header-text: #4A3038;
+  --editor-table-border: #FFD4CB;
+  --editor-table-cell-text: #6A4A55;
+  --editor-hr-border: #FFD4CB;
+  --editor-pre-bg: #FFE8E2;
+  --editor-pre-text: #4A3038;
+
+  /* --- 白板画布背景色 --- */
+  --board-bg: #FFF2EF;
+  --board-grid-line: #FFE4DE;
+  --board-dot: #FFC8BD;
+
+  /* --- 白板选中框背景 --- */
+  --selection-bg: rgba(255, 92, 114, 0.12);
+
+  /* --- 卡片选中边框色 --- */
+  --selection-ring: rgba(255, 92, 114, 0.35);
+
+  /* --- 卡片圆角（甜美大圆角）--- */
+  --card-radius: 16px;
+  --card-radius-sm: 12px;
+
+  /* --- 卡片内容区背景 --- */
+  --card-content-bg: #FFFAF8;
+
+  /* --- 危险色 --- */
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-400: #F87171;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+
+  /* --- 成功色 --- */
+  --success-50: #F0FDF4;
+  --success-400: #4ADE80;
+  --success-500: #22C55E;
+
+  /* --- 卡片边框颜色 --- */
+  --card-border-color: #FFD4CB;
+
+  /* --- 三层边框宽度体系 --- */
+  --border-width-outer: 2px;
+  --border-width-middle: 1px;
+  --border-width-inner: 1px;
+  --card-border-style: solid;
+
+  /* --- 兼容旧变量 --- */
+  --header-border-width: var(--border-width-middle);
+  --card-border-width: var(--border-width-inner);
+
+  /* --- UI元素边框颜色（元气草莓主题）--- */
+  --ui-border-color: #FFD4CB;
+
+  --color-scheme: light;
+}
+
+/* ============================================================
+   主题 8 · 石墨（Graphite）
+  色彩哲学：纯粹灰阶，极简主义，信息至上
+   风格特点：无彩色、明度层次、极小圆角、克制
+   ============================================================ */
+[data-theme='graphite'] {
+  /* --- 基础色板 cream（纯灰阶）--- */
+  --cream-50: #fafafa;
+  --cream-100: #f5f5f5;
+  --cream-200: #e8e8e8;
+  --cream-300: #d4d4d4;
+  --cream-400: #a0a0a0;
+  --cream-500: #737373;
+
+  /* --- 强调色板 primary（石墨黑）--- */
+  --primary-50: #f5f5f5;
+  --primary-100: #e8e8e8;
+  --primary-200: #d4d4d4;
+  --primary-300: #a0a0a0;
+  --primary-400: #737373;
+  --primary-500: #525252;
+  --primary-600: #404040;
+  --primary-700: #2e2e2e;
+  --primary-800: #1f1f1f;
+  --primary-900: #171717;
+
+  /* --- 卡片类型色（灰阶区分）--- */
+  --type-text: #525252;
+  --type-markdown: #737373;
+  --type-image: #a0a0a0;
+  --type-board: #404040;
+  --type-kanban: #606060;
+
+  /* --- 标题栏背景色 --- */
+  --header-text: #f5f5f5;
+  --header-markdown: #f0f0f0;
+  --header-image: #f8f8f8;
+  --header-board: #f0f0f0;
+  --header-kanban: #f5f5f5;
+
+  /* --- 阴影色基准 --- */
+  --shadow-color-rgb: 0, 0, 0;
+
+  /* --- 编辑器专用色 --- */
+  --editor-text: #171717;
+  --editor-text-secondary: #404040;
+  --editor-text-muted: #737373;
+  --editor-bg-edit: #fafafa;
+  --editor-code-bg: #f0f0f0;
+  --editor-code-text: #525252;
+  --editor-h1: #171717;
+  --editor-h2: #2e2e2e;
+  --editor-h3: #404040;
+  --editor-h4: #525252;
+  --editor-h5: #737373;
+  --editor-h6: #a0a0a0;
+  --editor-link: #404040;
+  --editor-link-hover: #171717;
+  --editor-strong: #171717;
+  --editor-em: #525252;
+  --editor-blockquote-bg: #f5f5f5;
+  --editor-blockquote-border: #d4d4d4;
+  --editor-blockquote-text: #737373;
+  --editor-table-header-bg: #f0f0f0;
+  --editor-table-header-text: #171717;
+  --editor-table-border: #e8e8e8;
+  --editor-table-cell-text: #404040;
+  --editor-hr-border: #e8e8e8;
+  --editor-pre-bg: #f0f0f0;
+  --editor-pre-text: #171717;
+
+  /* --- 白板画布背景色 --- */
+  --board-bg: #f0f0f0;
+  --board-grid-line: #e0e0e0;
+  --board-dot: #d0d0d0;
+
+  /* --- 白板选中框背景 --- */
+  --selection-bg: rgba(82, 82, 82, 0.08);
+
+  /* --- 卡片选中边框色 --- */
+  --selection-ring: rgba(82, 82, 82, 0.25);
+
+  /* --- 卡片圆角（极小圆角）--- */
+  --card-radius: 2px;
+  --card-radius-sm: 0px;
+
+  /* --- 卡片内容区背景 --- */
+  --card-content-bg: #fafafa;
+
+  /* --- 危险色 --- */
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-400: #F87171;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+
+  /* --- 成功色 --- */
+  --success-50: #F0FDF4;
+  --success-400: #4ADE80;
+  --success-500: #22C55E;
+
+  /* --- 卡片边框颜色 --- */
+  --card-border-color: #d4d4d4;
+
+  /* --- 三层边框宽度体系 --- */
+  --border-width-outer: 2px;
+  --border-width-middle: 1px;
+  --border-width-inner: 1px;
+  --card-border-style: solid;
+
+  /* --- 兼容旧变量 --- */
+  --header-border-width: var(--border-width-middle);
+  --card-border-width: var(--border-width-inner);
+
+  /* --- UI元素边框颜色（石墨主题）--- */
+  --ui-border-color: #d4d4d4;
+
+  --color-scheme: light;
+}
+
+/* ============================================================
+   主题 9 · 青瓷（Celadon）
+   色彩哲学：东方美学，天青釉色，瓷白素雅
+   风格特点：天青强调、米白底、温润雅致
+   ============================================================ */
+[data-theme='celadon'] {
+  /* --- 基础色板 cream（瓷白米阶）--- */
+  --cream-50: #fafaf7;
+  --cream-100: #f5f4f0;
+  --cream-200: #ebe9e2;
+  --cream-300: #ddd9ce;
+  --cream-400: #c4bfb2;
+  --cream-500: #a09988;
+
+  /* --- 强调色板 primary（天青釉）--- */
+  --primary-50: #f0f7f5;
+  --primary-100: #e0efeb;
+  --primary-200: #c0ddd4;
+  --primary-300: #98c4b8;
+  --primary-400: #7cb9a8;
+  --primary-500: #5a9e8a;
+  --primary-600: #4a8574;
+  --primary-700: #3a6e60;
+  --primary-800: #2e584c;
+  --primary-900: #22443a;
+
+  /* --- 卡片类型色（东方传统色）--- */
+  --type-text: #6b8e5a;
+  --type-markdown: #5a8a9e;
+  --type-image: #a07060;
+  --type-board: #b89e6a;
+  --type-kanban: #5a9e8a;
+
+  /* --- 标题栏背景色 --- */
+  --header-text: #f0f5ed;
+  --header-markdown: #edf3f5;
+  --header-image: #f5eeeb;
+  --header-board: #f5f0e5;
+  --header-kanban: #edf5f2;
+
+  /* --- 阴影色基准 --- */
+  --shadow-color-rgb: 80, 90, 85;
+
+  /* --- 编辑器专用色 --- */
+  --editor-text: #2e3a30;
+  --editor-text-secondary: #4a5a4e;
+  --editor-text-muted: #7a8a7e;
+  --editor-bg-edit: #fafaf7;
+  --editor-code-bg: #f0f4f2;
+  --editor-code-text: #8b4a4a;
+  --editor-h1: #2e3a30;
+  --editor-h2: #5a9e8a;
+  --editor-h3: #6b8e5a;
+  --editor-h4: #b89e6a;
+  --editor-h5: #5a8a9e;
+  --editor-h6: #7a8a7e;
+  --editor-link: #5a9e8a;
+  --editor-link-hover: #4a8574;
+  --editor-strong: #4a5a4e;
+  --editor-em: #6b8e5a;
+  --editor-blockquote-bg: #f5f4f0;
+  --editor-blockquote-border: #c4bfb2;
+  --editor-blockquote-text: #7a8a7e;
+  --editor-table-header-bg: #f0f4f2;
+  --editor-table-header-text: #2e3a30;
+  --editor-table-border: #ddd9ce;
+  --editor-table-cell-text: #4a5a4e;
+  --editor-hr-border: #ddd9ce;
+  --editor-pre-bg: #f0f4f2;
+  --editor-pre-text: #2e3a30;
+
+  /* --- 白板画布背景色 --- */
+  --board-bg: #f0eee8;
+  --board-grid-line: #e0dcd4;
+  --board-dot: #c4bfb2;
+
+  /* --- 白板选中框背景 --- */
+  --selection-bg: rgba(90, 158, 138, 0.1);
+
+  /* --- 卡片选中边框色 --- */
+  --selection-ring: rgba(90, 158, 138, 0.3);
+
+  /* --- 卡片圆角 --- */
+  --card-radius: 10px;
+  --card-radius-sm: 8px;
+
+  /* --- 卡片内容区背景 --- */
+  --card-content-bg: #fafaf7;
+
+  /* --- 危险色 --- */
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-400: #F87171;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+
+  /* --- 成功色 --- */
+  --success-50: #F0FDF4;
+  --success-400: #4ADE80;
+  --success-500: #22C55E;
+
+  /* --- 卡片边框颜色 --- */
+  --card-border-color: #ddd9ce;
+
+  /* --- 三层边框宽度体系 --- */
+  --border-width-outer: 2px;
+  --border-width-middle: 1px;
+  --border-width-inner: 1px;
+  --card-border-style: solid;
+
+  /* --- 兼容旧变量 --- */
+  --header-border-width: var(--border-width-middle);
+  --card-border-width: var(--border-width-inner);
+
+  /* --- UI元素边框颜色（青瓷主题）--- */
+  --ui-border-color: #ddd9ce;
+
+  --color-scheme: light;
+}
+
+/* ============================================================
+   主题总览：
+   - light      : 暖银，暖白为底银灰为阶，温润现代（默认）
+   - forest     : 薄雾森林，柔绿自然，沉静安宁
+   - bauhaus    : 包豪斯，三原色色块，无圆角粗边框
+   - pixel      : 像素工作台，8-bit复古，终端绿
+   - compact    : 紧凑贯通，无边界高密度，精准蓝
+   - ide        : 编程暗黑，语法高亮，沉浸编码
+   - sakura     : 元气草莓，蜜桃暖粉，草莓珊瑚，甜美元气
+   - graphite   : 石墨，纯粹灰阶，极简主义，信息至上
+   - celadon    : 青瓷，天青釉色，瓷白素雅，东方美学
+   ============================================================ */
+
+/* ============================================================
+   全局基础样式
+   ============================================================ */
+
+:root {
+  font-family: var(--font-family);
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: var(--color-scheme);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--cream-100);
+}
+
+#root {
+  width: 100%;
+  height: 100vh;
+}
+
+/* Electron 无边框窗口拖拽区域 */
+.app-drag {
+  -webkit-app-region: drag;
+}
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* ============================================================
+   Milkdown 编辑器自定义样式 — 主题适配
+   ============================================================ */
+
+/* 容器布局 — 使用 flex 强制填满，避免 height:100% 链路断裂 */
+.milkdown-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.milkdown-wrapper [data-milkdown-root] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.milkdown-wrapper .milkdown {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.milkdown-wrapper .editor {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 编辑器主体 */
+.milkdown-wrapper .ProseMirror {
+  overflow-y: auto;
+  outline: none;
+  white-space: pre-wrap;
+  font-size: 0.875rem;
+  line-height: 1.625;
+  padding: 0.5rem 0.75rem;
+  color: var(--editor-text);
+}
+
+/* 只读模式：透明背景，无光标 */
+.milkdown-wrapper .ProseMirror[contenteditable="false"] {
+  cursor: default;
+  background-color: transparent;
+}
+
+.milkdown-wrapper .ProseMirror[contenteditable="false"] .ProseMirror-selectednode {
+  outline: none;
+}
+
+/* 编辑模式 */
+.milkdown-wrapper .ProseMirror[contenteditable="true"] {
+  background-color: var(--editor-bg-edit);
+  border-radius: 0;
+}
+
+/* ---- 标题 ---- */
+.milkdown-wrapper .ProseMirror h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--editor-h1);
+}
+
+.milkdown-wrapper .ProseMirror h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-top: 0.875rem;
+  margin-bottom: 0.375rem;
+  color: var(--editor-h2);
+}
+
+.milkdown-wrapper .ProseMirror h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  margin-top: 0.75rem;
+  margin-bottom: 0.375rem;
+  color: var(--editor-h3);
+}
+
+.milkdown-wrapper .ProseMirror h4 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-top: 0.625rem;
+  margin-bottom: 0.25rem;
+  color: var(--editor-h4);
+}
+
+.milkdown-wrapper .ProseMirror h5 {
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin-top: 0.5rem;
+  margin-bottom: 0.25rem;
+  color: var(--editor-h5);
+}
+
+.milkdown-wrapper .ProseMirror h6 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.375rem;
+  margin-bottom: 0.125rem;
+  color: var(--editor-h6);
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+/* ---- 段落 ---- */
+.milkdown-wrapper .ProseMirror p {
+  margin-top: 0.375rem;
+  margin-bottom: 0.375rem;
+}
+
+/* ---- 行内样式 ---- */
+.milkdown-wrapper .ProseMirror strong {
+  color: var(--editor-strong);
+  font-weight: 600;
+}
+
+.milkdown-wrapper .ProseMirror em {
+  color: var(--editor-em);
+  font-style: italic;
+}
+
+.milkdown-wrapper .ProseMirror code {
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  background-color: var(--editor-code-bg);
+  color: var(--editor-code-text);
+}
+
+.milkdown-wrapper .ProseMirror a {
+  color: var(--editor-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.milkdown-wrapper .ProseMirror a:hover {
+  color: var(--editor-link-hover);
+}
+
+/* ---- 代码块 ---- */
+.milkdown-wrapper .ProseMirror pre {
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  background-color: var(--editor-pre-bg);
+}
+
+.milkdown-wrapper .ProseMirror pre code {
+  background-color: transparent;
+  padding: 0;
+  color: var(--editor-pre-text);
+  font-size: 0.8125rem;
+}
+
+/* ---- 引用 ---- */
+.milkdown-wrapper .ProseMirror blockquote {
+  border-left: 4px solid var(--editor-blockquote-border);
+  padding-left: 0.75rem;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--editor-blockquote-text);
+  background-color: var(--editor-blockquote-bg);
+  border-radius: 0 0.25rem 0.25rem 0;
+}
+
+/* ---- 列表 ---- */
+.milkdown-wrapper .ProseMirror ul,
+.milkdown-wrapper .ProseMirror ol {
+  padding-left: 1.25rem;
+  margin-top: 0.375rem;
+  margin-bottom: 0.375rem;
+}
+
+.milkdown-wrapper .ProseMirror ul {
+  list-style-type: disc;
+}
+
+.milkdown-wrapper .ProseMirror ol {
+  list-style-type: decimal;
+}
+
+.milkdown-wrapper .ProseMirror li {
+  margin-top: 0.125rem;
+  margin-bottom: 0.125rem;
+}
+
+.milkdown-wrapper .ProseMirror li > p {
+  margin-top: 0.125rem;
+  margin-bottom: 0.125rem;
+}
+
+/* ---- 分割线 ---- */
+.milkdown-wrapper .ProseMirror hr {
+  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-color: var(--editor-hr-border);
+}
+
+/* ---- 表格 ---- */
+.milkdown-wrapper .ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.milkdown-wrapper .ProseMirror th,
+.milkdown-wrapper .ProseMirror td {
+  border: 1px solid var(--editor-table-border);
+  padding: 0.375rem 0.625rem;
+  font-size: 0.875rem;
+}
+
+.milkdown-wrapper .ProseMirror th {
+  background-color: var(--editor-table-header-bg);
+  font-weight: 600;
+  color: var(--editor-table-header-text);
+}
+
+.milkdown-wrapper .ProseMirror td {
+  color: var(--editor-table-cell-text);
+}
+
+/* ---- 图片 ---- */
+.milkdown-wrapper .ProseMirror img {
+  border-radius: 0.375rem;
+  max-width: 100%;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+/* ---- 任务列表 (GFM) ---- */
+.milkdown-wrapper .ProseMirror .task-list-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  margin-left: -1.25rem;
+}
+
+.milkdown-wrapper .ProseMirror .task-list-item input[type="checkbox"] {
+  border-radius: 0.25rem;
+}
+
+/* ---- 覆盖 Nord 主题默认样式 ---- */
+.milkdown-theme-nord .ProseMirror {
+  padding: 0.5rem 0.75rem !important;
+}
+
+.milkdown-theme-nord h1,
+.milkdown-theme-nord h2,
+.milkdown-theme-nord h3,
+.milkdown-theme-nord h4,
+.milkdown-theme-nord h5,
+.milkdown-theme-nord h6 {
+  border-bottom: none !important;
+}
+
+/* ============================================================
+   全局现代滚动条样式
+   适配所有主题，使用 CSS 变量自动匹配主题色
+   特点：细轨隐形、圆角滑块、hover高亮、平滑过渡
+   ============================================================ */
+
+/* --- WebKit 内核浏览器 (Chrome / Edge / Safari) --- */
+
+/* 滚动条总宽度 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+/* 滚动条轨道（背景槽）— 透明隐形 */
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 3px;
+}
+
+/* 滚动条轨道在 hover 时微微显现 */
+::-webkit-scrollbar-track:hover {
+  background: rgba(128, 128, 128, 0.06);
+}
+
+/* 滚动条滑块（可拖动的那个）*/
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  transition: background 0.2s ease;
+}
+
+/* 滑块 hover 时更深，提示可交互 */
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.45);
+}
+
+/* 滑块 active（被按下拖动）时 */
+::-webkit-scrollbar-thumb:active {
+  background: rgba(128, 128, 128, 0.6);
+}
+
+/* 滚动条角落（横竖滚动条交汇处）— 透明 */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* --- Firefox 浏览器 --- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.25) transparent;
+}

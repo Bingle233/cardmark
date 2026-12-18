@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卡域 CardMark — 白板即文件夹</title>
+<style>
+  /* ===== 重置 ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    background: #F5F4F0; color: #3A3830; line-height: 1.7;
+  }
+
+  /* ===== 导航 ===== */
+  .nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(251,250,248,0.92); backdrop-filter: blur(12px);
+    border-bottom: 1px solid #E0DFDA;
+    padding: 0 32px; height: 56px;
+    display: flex; align-items: center; gap: 28px;
+  }
+  .nav-logo { font-size: 1.15rem; font-weight: 700; color: #5C4A32; display: flex; align-items: center; gap: 8px; }
+  .nav-logo span { background: #B89868; color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 0.7rem; }
+  .nav a { text-decoration: none; color: #7A6240; font-size: 0.9rem; transition: color .2s; }
+  .nav a:hover { color: #5C4A32; }
+  .nav .right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .nav .version { font-size: 0.75rem; color: #A8A7A2; }
+
+  /* ===== 通用 ===== */
+  .container { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 64px 0; }
+  section:nth-child(even) { background: #FBFAF8; }
+
+  /* ===== Hero ===== */
+  .hero {
+    text-align: center; padding: 88px 24px 72px;
+    background: linear-gradient(165deg, #FBFAF8 0%, #F5F4F0 40%, #EDEAE3 100%);
+  }
+  .hero-badge {
+    display: inline-block; background: rgba(184,152,104,0.12); color: #9A7A50;
+    border: 1px solid rgba(184,152,104,0.25); border-radius: 20px;
+    padding: 4px 16px; font-size: 0.8rem; margin-bottom: 20px;
+  }
+  .hero h1 { font-size: 2.8rem; font-weight: 800; color: #403428; letter-spacing: -0.5px; }
+  .hero h1 em { font-style: normal; color: #9A7A50; }
+  .hero .subtitle { font-size: 1.1rem; color: #8A8880; margin-top: 12px; }
+  .hero .tagline {
+    margin-top: 24px; display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;
+  }
+  .hero .tagline span {
+    background: #FFF; padding: 6px 18px; border-radius: 8px;
+    border: 1px solid #E0DFDA; font-size: 0.85rem; color: #5C4A32;
+    box-shadow: 0 1px 3px rgba(100,100,95,0.08);
+  }
+
+  /* ===== 标题 ===== */
+  h2 {
+    font-size: 1.8rem; font-weight: 700; color: #403428;
+    margin-bottom: 32px; letter-spacing: -0.3px;
+  }
+  h2::after {
+    content: ''; display: block; width: 48px; height: 3px;
+    background: #B89868; margin-top: 8px; border-radius: 2px;
+  }
+  h3 {
+    font-size: 1.15rem; font-weight: 600; color: #5C4A32;
+    margin-top: 28px; margin-bottom: 12px;
+  }
+
+  /* ===== 文本 ===== */
+  p { margin-bottom: 16px; color: #5A5850; }
+  ul, ol { margin: 12px 0 20px 24px; color: #5A5850; }
+  li { margin-bottom: 8px; }
+  strong { color: #403428; font-weight: 600; }
+  code {
+    background: #EDECE8; padding: 2px 8px; border-radius: 4px;
+    font-size: 0.85em; font-family: "SF Mono", "Fira Code", Consolas, monospace;
+    color: #5A5850;
+  }
+
+  /* ===== 特性网格 ===== */
+  .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap: 20px; margin: 32px 0; }
+  .feature-card {
+    background: #FFF; border: 1px solid #E0DFDA; border-radius: 12px;
+    padding: 24px; box-shadow: 0 1px 4px rgba(100,100,95,0.06);
+    transition: box-shadow .25s, transform .2s;
+  }
+  .feature-card:hover { box-shadow: 0 4px 16px rgba(100,100,95,0.1); transform: translateY(-2px); }
+  .feature-card .icon { font-size: 1.8rem; margin-bottom: 12px; }
+  .feature-card h4 { font-size: 1rem; font-weight: 600; color: #403428; margin-bottom: 8px; }
+  .feature-card p { font-size: 0.88rem; color: #7A7A72; margin: 0; }
+
+  /* ===== 场景卡片 ===== */
+  .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap: 16px; margin: 32px 0; }
+  .scene-card {
+    background: #FFF; border: 1px solid #E0DFDA; border-radius: 12px;
+    padding: 20px; text-align: center;
+    box-shadow: 0 1px 4px rgba(100,100,95,0.06);
+    transition: box-shadow .25s;
+  }
+  .scene-card:hover { box-shadow: 0 4px 12px rgba(100,100,95,0.1); }
+  .scene-card .icon { font-size: 2.2rem; margin-bottom: 10px; }
+  .scene-card h4 { font-size: 1rem; font-weight: 600; color: #403428; margin-bottom: 6px; }
+  .scene-card p { font-size: 0.85rem; color: #7A7A72; margin: 0; }
+
+  /* ===== 主题色板 ===== */
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 16px; margin: 32px 0; }
+  .theme-swatch {
+    border: 1px solid #E0DFDA; border-radius: 12px; overflow: hidden;
+    background: #FFF; transition: box-shadow .25s;
+  }
+  .theme-swatch:hover { box-shadow: 0 4px 12px rgba(100,100,95,0.1); }
+  .swatch-preview {
+    height: 80px; display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .swatch-preview .grid-line {
+    position: absolute; width: 100%; height: 100%;
+    background-image:
+      linear-gradient(to right, rgba(0,0,0,0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0,0,0,0.08) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  .swatch-preview .card-sample {
+    position: relative; z-index: 1;
+    width: 60%; height: 50%; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; font-weight: 600;
+  }
+  .theme-info { padding: 12px 14px; }
+  .theme-info .name { font-size: 0.95rem; font-weight: 600; color: #403428; }
+  .theme-info .desc { font-size: 0.8rem; color: #8A8880; margin-top: 2px; }
+
+  /* 各主题预览色 */
+  .swatch-light { background: #FBFAF8; }
+  .swatch-light .card-sample { background: #FFF; border: 1px solid #E0DFDA; color: #5C4A32; }
+  .swatch-forest { background: #f2f6f0; }
+  .swatch-forest .card-sample { background: #f8faf7; border: 1px solid #d8e3d2; color: #4a6a34; }
+  .swatch-bauhaus { background: #f5f0e8; }
+  .swatch-bauhaus .card-sample { background: #f5f0e8; border: 2px solid #1a1a1a; color: #1a1a1a; border-radius: 0; }
+  .swatch-pixel { background: #f4f4f4; }
+  .swatch-pixel .card-sample { background: #f4f4f4; border: 2px solid #000; color: #00aa00; border-radius: 0; font-family: monospace; }
+  .swatch-compact { background: #eeeeed; }
+  .swatch-compact .card-sample { background: #f4f3f3; border: 1px solid #c8c4c0; color: #2a3d80; border-radius: 4px; }
+  .swatch-ide { background: #181825; }
+  .swatch-ide .card-sample { background: #1e1e2e; border: 1px solid #45475a; color: #89b4fa; border-radius: 4px; }
+  .swatch-sakura { background: #FFF2EF; }
+  .swatch-sakura .card-sample { background: #FFFAF8; border: 1px solid #FFD4CB; color: #E8475E; border-radius: 12px; }
+  .swatch-graphite { background: #f5f5f5; }
+  .swatch-graphite .card-sample { background: #fafafa; border: 1px solid #d4d4d4; color: #525252; border-radius: 2px; }
+  .swatch-celadon { background: #f5f4f0; }
+  .swatch-celadon .card-sample { background: #fafaf7; border: 1px solid #ddd9ce; color: #5a9e8a; }
+
+  /* ===== 教程步骤 ===== */
+  .steps { counter-reset: step; margin: 32px 0; }
+  .step {
+    counter-increment: step;
+    display: flex; gap: 20px; padding: 24px 0;
+    border-bottom: 1px solid #E0DFDA;
+  }
+  .step:last-child { border-bottom: none; }
+  .step-num {
+    flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%;
+    background: #EDECE8; display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; font-weight: 700; color: #7A6240;
+  }
+  .step-body { flex: 1; }
+  .step-body h4 { font-size: 1.05rem; font-weight: 600; color: #403428; margin-bottom: 6px; }
+  .step-body p { margin: 0 0 8px 0; }
+  .step-body .hint {
+    background: rgba(184,152,104,0.08); border-left: 3px solid #B89868;
+    padding: 10px 16px; border-radius: 6px; font-size: 0.85rem; color: #7A6240; margin-top: 8px;
+  }
+
+  /* ===== 架构标签 ===== */
+  .arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 12px; margin: 20px 0; }
+  .arch-tag {
+    background: #FFF; border: 1px solid #E0DFDA; border-radius: 8px;
+    padding: 12px 16px; display: flex; align-items: center; gap: 10px;
+    font-size: 0.88rem;
+  }
+  .arch-tag .label { color: #A8A7A2; font-size: 0.75rem; display: block; }
+  .arch-tag .value { color: #403428; font-weight: 500; }
+
+  /* ===== 底部 ===== */
+  footer {
+    text-align: center; padding: 32px;
+    border-top: 1px solid #E0DFDA; color: #A8A7A2; font-size: 0.85rem;
+  }
+
+  /* ===== 响应式 ===== */
+  @media (max-width: 640px) {
+    .hero h1 { font-size: 2rem; }
+    .nav { padding: 0 16px; gap: 16px; }
+    .features { grid-template-columns: 1fr; }
+    .scenes { grid-template-columns: 1fr; }
+    .themes { grid-template-columns: repeat(2,1fr); }
+    .step { flex-direction: column; gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== 导航 ========== -->
+<nav class="nav">
+  <div class="nav-logo">&#9670; 卡域 <span>CardMark</span></div>
+  <a href="#philosophy">设计理念</a>
+  <a href="#features">核心功能</a>
+  <a href="#scenes">适用场景</a>
+  <a href="#themes">主题预览</a>
+  <a href="#tutorial">使用教程</a>
+  <div class="right">
+    <span class="version">v0.1.0</span>
+  </div>
+</nav>
+
+<!-- ========== Hero ========== -->
+<header class="hero">
+  <div class="hero-badge">&#9670; Electron + React + TypeScript</div>
+  <h1>白板即<em>文件夹</em></h1>
+  <p class="subtitle">卡域 CardMark — 将你的文件夹变成可视化白板，让文件管理像卡片一样直观</p>
+  <div class="tagline">
+    <span>&#9906; 无限画布</span>
+    <span>&#128206; 自由卡片</span>
+    <span>&#128279; 连线关联</span>
+    <span>&#128193; 层级白板</span>
+    <span>&#128202; 看板管理</span>
+  </div>
+</header>
+
+<div class="container">
+
+<!-- ============================================================ -->
+<section id="philosophy">
+<h2>设计理念</h2>
+
+<h3>&#127912; 白板即文件夹</h3>
+<p>
+<strong>CardMark</strong>（卡域）的核心思想是 <strong>"白板即文件夹"</strong>——每一个文件夹都是一个无限画布的白板，
+文件夹内的每个文件都是一张可自由摆放、调整大小的卡片。你的文件系统就是你的可视化知识库，
+无需导入导出，无需额外数据库，直接操作本地文件。
+</p>
+
+<h3>&#128640; 核心理念</h3>
+<ul>
+  <li><strong>文件即卡片：</strong>支持 <code>.md</code>（Markdown）、<code>.txt</code>（纯文本）、<code>.png/.jpg</code>（图片）文件直接作为卡片展示在白板上</li>
+  <li><strong>文件夹即子白板：</strong>文件夹自动识别为嵌套子白板，双击即可打开嵌入的子白板，支持最多 3 层嵌套</li>
+  <li><strong>布局即元数据：</strong>卡片的位置、大小、展开/折叠状态等布局信息保存在 <code>.board.json</code> 文件中，与文件内容分离，互不干扰</li>
+  <li><strong>所见即所得：</strong>卡片内容直接在白板上可读可编辑，Markdown实时渲染，沉浸式编辑体验</li>
+  <li><strong>可视化思考：</strong>通过自由摆放、颜色标记、连线关联，将平面的文件系统转化为立体的思维空间</li>
+</ul>
+
+<h3>&#128295; 技术架构</h3>
+<div class="arch-grid">
+  <div class="arch-tag"><div><span class="label">前端框架</span><span class="value">React 18 + TypeScript</span></div></div>
+  <div class="arch-tag"><div><span class="label">构建工具</span><span class="value">Vite 5</span></div></div>
+  <div class="arch-tag"><div><span class="label">样式方案</span><span class="value">Tailwind CSS + CSS 变量</span></div></div>
+  <div class="arch-tag"><div><span class="label">状态管理</span><span class="value">Zustand (带持久化)</span></div></div>
+  <div class="arch-tag"><div><span class="label">桌面框架</span><span class="value">Electron 28 (无边框窗口)</span></div></div>
+  <div class="arch-tag"><div><span class="label">Markdown 编辑器</span><span class="value">Milkdown (CommonMark + GFM)</span></div></div>
+  <div class="arch-tag"><div><span class="label">数据存储</span><span class="value">本地文件系统 + JSON</span></div></div>
+  <div class="arch-tag"><div><span class="label">历史管理</span><span class="value">内存栈 (最多 50 步)</span></div></div>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="features">
+<h2>核心功能</h2>
+
+<div class="features">
+
+  <div class="feature-card">
+    <div class="icon">&#127912;</div>
+    <h4>无限白板画布</h4>
+    <p>支持任意方向平移（右键拖拽）和滚轮缩放（以鼠标为中心），视口状态自动持久化到 <code>.board.json</code>。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128206;</div>
+    <h4>四种卡片类型</h4>
+    <p>Markdown 文档 (<code>.md</code>)、纯文本 (<code>.txt</code>)、图片、子白板。每种类型有独立的图标和颜色标识。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128196;</div>
+    <h4>紧凑/展开双模式</h4>
+    <p>卡片可在紧凑模式（仅标题栏）和展开模式（标题 + 内容区）间切换。紧凑模式支持 Hover 预览。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128279;</div>
+    <h4>卡片连线系统</h4>
+    <p>通过四边锚点拖拽创建连线，贝塞尔曲线绘制，支持箭头和虚线样式。右键可删除连线。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128202;</div>
+    <h4>内置看板</h4>
+    <p>在白板上创建看板容器，将卡片拖入看板进行列表式管理。支持看板内排序、拖出、折叠/展开。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128193;</div>
+    <h4>子白板嵌套</h4>
+    <p>白板内可创建子白板卡片，嵌入显示子白板内容。支持 3 层嵌套，面包屑导航，返回上级。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128196;</div>
+    <h4>侧边栏文件管理器</h4>
+    <p>左侧边栏显示工作区目录和文件，分组展示白板和文件。支持重命名、删除、拖拽到白板。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#9881;&#65039;</div>
+    <h4>9 套视觉主题</h4>
+    <p>暖银、薄雾森林、包豪斯、像素工作台、紧凑贯通、编程暗黑、元气草莓、石墨、青瓷。通过 CSS 变量驱动。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128220;</div>
+    <h4>Markdown 即时渲染</h4>
+    <p>基于 Milkdown 引擎，支持标题、粗体、斜体、引用、代码块、表格、任务列表、图片等完整 GFM 语法。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128270;</div>
+    <h4>紧凑卡片 Hover 预览</h4>
+    <p>鼠标悬停紧凑卡片时弹出内容预览窗口，支持固定/非固定模式，跟随白板或屏幕固定。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128207;</div>
+    <h4>小地图导航</h4>
+    <p>右下角小地图概览所有卡片位置，点击可快速跳转。视口矩形实时显示当前可见区域。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128230;</div>
+    <h4>框选与批量操作</h4>
+    <p>白板上拖拽框选多个卡片，支持批量删除。选中数量指示器 + 右键批量操作菜单。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#8634;</div>
+    <h4>撤销/重做</h4>
+    <p>支持 <kbd>Ctrl+Z</kbd> 撤销和 <kbd>Ctrl+Y</kbd> / <kbd>Ctrl+Shift+Z</kbd> 重做，最多 50 步历史记录。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128209;</div>
+    <h4>跨白板移动卡片</h4>
+    <p>卡片可通过拖拽在工作区内的不同白板之间自由移动，自动处理文件移动和布局同步。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#127912;</div>
+    <h4>三种背景样式</h4>
+    <p>白板支持网格背景、点阵背景、纯色背景三种模式，缩放低于 20% 时自动淡化参考线。</p>
+  </div>
+
+  <div class="feature-card">
+    <div class="icon">&#128221;</div>
+    <h4>全屏编辑器</h4>
+    <p>卡片可进入全屏编辑模式，集中注意力书写。支持 ESC 退出，标题内联编辑。</p>
+  </div>
+
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="scenes">
+<h2>适用场景</h2>
+
+<div class="scenes">
+  <div class="scene-card">
+    <div class="icon">&#128218;</div>
+    <h4>知识管理</h4>
+    <p>用白板组织学习笔记，Markdown 文档作为知识卡片，通过连线建立知识图谱</p>
+  </div>
+  <div class="scene-card">
+    <div class="icon">&#128200;</div>
+    <h4>项目管理</h4>
+    <p>需求文档、设计稿、技术方案自由摆放在白板上，看板跟踪任务进度</p>
+  </div>
+  <div class="scene-card">
+    <div class="icon">&#128161;</div>
+    <h4>头脑风暴</h4>
+    <p>无限画布上自由发散想法，用连线构建思维导图，快速整理思路</p>
+  </div>
+  <div class="scene-card">
+    <div class="icon">&#128188;</div>
+    <h4>个人笔记</h4>
+    <p>替代传统文件夹式笔记，可视化组织文档，支持多种字体和主题个性化</p>
+  </div>
+  <div class="scene-card">
+    <div class="icon">&#127760;</div>
+    <h4>写作工作台</h4>
+    <p>多个文档同时展开，参考资料、大纲、草稿并列排列，专注创作</p>
+  </div>
+  <div class="scene-card">
+    <div class="icon">&#128187;</div>
+    <h4>开发者工具</h4>
+    <p>IDE 暗黑主题贴合编程场景，Markdown 技术文档、架构图、代码片段集中管理</p>
+  </div>
+  <div class="scene-card">
+    <div class="icon">&#127891;</div>
+    <h4>设计师画板</h4>
+    <p>图片卡片展示设计稿，白板作为灵感收集板，包豪斯/像素主题激发创意</p>
+  </div>
+  <div class="scene-card">
+    <div class="icon">&#128210;</div>
+    <h4>课程备课</h4>
+    <p>课件、教案、参考资料以卡片形式组织，子白板区分课程章节</p>
+  </div>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="themes">
+<h2>主题预览</h2>
+<p>CardMark 提供 9 套精心设计的主题，通过 CSS 变量切换，覆盖从温润到硬核、从古典到现代的各种风格。</p>
+
+<div class="themes">
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-light">
+      <div class="grid-line"></div>
+      <div class="card-sample">暖银</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#9728; 暖银</div>
+      <div class="desc">默认主题 · 暖白为底，银灰为阶，温润现代</div>
+    </div>
+  </div>
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-forest">
+      <div class="grid-line"></div>
+      <div class="card-sample">薄雾森林</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#127807; 薄雾森林</div>
+      <div class="desc">晨雾林间，鼠尾草绿与苔藓色调，自然沉静</div>
+    </div>
+  </div>
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-bauhaus">
+      <div class="grid-line"></div>
+      <div class="card-sample" style="border-radius:0;">包豪斯</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#9632; 包豪斯</div>
+      <div class="desc">三原色色块，无圆角粗边框，高对比偏移阴影</div>
+    </div>
+  </div>
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-pixel">
+      <div class="grid-line"></div>
+      <div class="card-sample" style="border-radius:0;font-family:monospace;">像素工作台</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#9608; 像素工作台</div>
+      <div class="desc">8-bit 复古风格，终端绿强调色，4px 粗边框</div>
+    </div>
+  </div>
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-compact">
+      <div class="grid-line"></div>
+      <div class="card-sample">紧凑贯通</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#8212; 紧凑贯通</div>
+      <div class="desc">高密度无边界排版，精准蓝强调，极轻阴影</div>
+    </div>
+  </div>
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-ide">
+      <div class="grid-line" style="background-image:linear-gradient(to right,rgba(255,255,255,0.06) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,0.06) 1px,transparent 1px);"></div>
+      <div class="card-sample" style="color:#89b4fa;">编程暗黑</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#127754; 编程暗黑</div>
+      <div class="desc">深蓝灰底，语法高亮配色，沉浸编码暗色主题</div>
+    </div>
+  </div>
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-sakura">
+      <div class="grid-line"></div>
+      <div class="card-sample">元气草莓</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#127800; 元气草莓</div>
+      <div class="desc">蜜桃暖粉，草莓珊瑚强调，甜美大圆角少女感</div>
+    </div>
+  </div>
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-graphite">
+      <div class="grid-line"></div>
+      <div class="card-sample">石墨</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#9678; 石墨</div>
+      <div class="desc">纯粹灰阶，极简主义，极小圆角，信息至上</div>
+    </div>
+  </div>
+
+  <div class="theme-swatch">
+    <div class="swatch-preview swatch-celadon">
+      <div class="grid-line"></div>
+      <div class="card-sample">青瓷</div>
+    </div>
+    <div class="theme-info">
+      <div class="name">&#127800; 青瓷</div>
+      <div class="desc">天青釉色，瓷白素雅，东方美学，温润雅致</div>
+    </div>
+  </div>
+
+</div>
+
+<h3>&#128214; 字体选项</h3>
+<p>支持 9 种界面字体切换，包括：</p>
+<ul>
+  <li><strong>默认字体</strong> — Inter / system-ui 无衬线组合</li>
+  <li><strong>衬线字体</strong> — Georgia / Noto Serif SC / SimSun</li>
+  <li><strong>等宽字体</strong> — SF Mono / Fira Code / JetBrains Mono</li>
+  <li><strong>圆润字体</strong> — Nunito / Quicksand / PingFang SC</li>
+  <li><strong>霞鹜文楷</strong> — 开源楷体，适合诗词和正文阅读</li>
+  <li><strong>方正粗黑宋</strong> — 黑宋结合，中正硬朗（需本地安装）</li>
+  <li><strong>汇文明朝体</strong> — 复古铅字印刷风格（需本地安装）</li>
+  <li><strong>手写字体</strong> — 马善政 / ZCOOL 小薇，活泼自然</li>
+  <li><strong>无衬线字体</strong> — Noto Sans SC / Source Han Sans SC</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="tutorial">
+<h2>使用教程</h2>
+
+<div class="steps">
+
+  <div class="step">
+    <div class="step-num">1</div>
+    <div class="step-body">
+      <h4>&#128193; 打开/创建工作区</h4>
+      <p>启动应用后，点击侧边栏顶部的 <strong>"打开工作区"</strong> 按钮，选择一个本地文件夹作为工作区根目录。该文件夹下的所有子文件夹将自动识别为白板，支持的 <code>.md</code>、<code>.txt</code>、图片文件将显示为卡片。</p>
+      <div class="hint">
+        <strong>&#128161; 提示：</strong>工作区路径显示在侧边栏头部，点击菜单按钮可切换工作区。
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">2</div>
+    <div class="step-body">
+      <h4>&#128206; 创建与操作卡片</h4>
+      <p>点击左上角 <strong>"+ 新建卡片"</strong> 按钮，选择卡片类型：</p>
+      <ul>
+        <li><strong>Markdown</strong> — 创建 <code>.md</code> 文件，支持完整 GFM 语法实时渲染</li>
+        <li><strong>文本文件</strong> — 创建 <code>.txt</code> 纯文本文件</li>
+        <li><strong>图片</strong> — 通过文件对话框选择图片导入</li>
+        <li><strong>子白板</strong> — 创建嵌套白板文件夹，双击可进入编辑</li>
+        <li><strong>看板</strong> — 创建看板容器，用于列表式任务管理</li>
+      </ul>
+      <p>卡片创建后会自动放置在视口中心附近的空白位置。通过 <strong>标题栏拖拽</strong> 移动位置，<strong>右下角手柄</strong> 调整大小。</p>
+      <div class="hint">
+        <strong>&#128161; 提示：</strong>点击标题栏的展开/折叠按钮切换紧凑和展开模式。紧凑模式下悬停即可预览内容。
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-body">
+      <h4>&#128069; 白板导航与操作</h4>
+      <p><strong>平移：</strong>按住鼠标右键拖拽移动视口。</p>
+      <p><strong>缩放：</strong>滚动滚轮以鼠标位置为中心缩放，右下角显示当前缩放比例。</p>
+      <p><strong>小地图：</strong>右下角小地图显示所有卡片概览，点击可跳转到对应位置。</p>
+      <p><strong>框选：</strong>在白板空白处按住鼠标左键拖拽框选多个卡片。</p>
+      <p><strong>面包屑：</strong>左上角显示当前白板路径，点击可快速返回上级白板。</p>
+      <p><strong>返回上级：</strong>点击左上角返回箭头回到上一级白板。</p>
+      <div class="hint">
+        <strong>&#128161; 提示：</strong>底部操作提示栏显示 "右键拖动平移 | 滚轮缩放" 快捷指引。
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-body">
+      <h4>&#128279; 建立卡片关联</h4>
+      <p>选中一张卡片后，其四边中点会出现锚点小圆点（未选中时 hover 卡片也会显示）。</p>
+      <p>从锚点 <strong>按住鼠标左键拖拽</strong> 到另一张卡片上，即可创建一条带箭头的贝塞尔曲线连线。</p>
+      <p>连线默认实线，右键点击连线可 <strong>删除</strong>。连线创建过程中会显示虚线引导线。</p>
+      <div class="hint">
+        <strong>&#128161; 提示：</strong>连线可用于构建思维导图、流程图、知识图谱等可视化关联。
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">5</div>
+    <div class="step-body">
+      <h4>&#128202; 使用看板</h4>
+      <p>看板是白板上的列表式任务管理容器：</p>
+      <ul>
+        <li><strong>添加卡片到看板：</strong>将白板上的卡片拖拽到看板区域内，卡片即加入看板列表</li>
+        <li><strong>看板内排序：</strong>拖拽看板内的卡片条目调整顺序</li>
+        <li><strong>移出看板：</strong>将卡片从看板拖出到白板空白区域，卡片回到画布自由布局</li>
+        <li><strong>从侧边栏拖入：</strong>侧边栏的文件可以直接拖拽到看板中</li>
+        <li><strong>批量折叠/展开：</strong>看板标题栏提供全部折叠和全部展开按钮</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">6</div>
+    <div class="step-body">
+      <h4>&#128193; 子白板嵌套</h4>
+      <p>子白板是 CardMark 实现层级结构的关键：</p>
+      <ul>
+        <li>创建 <strong>"子白板"</strong> 卡片后，它会自动对应一个子文件夹</li>
+        <li>展开子白板卡片，内部会嵌入渲染该子白板的全部内容</li>
+        <li>点击标题栏的 <strong>跳转按钮</strong>（箭头图标），进入该子白板的完整视图</li>
+        <li>通过左上角的面包屑导航和返回按钮在不同层级间切换</li>
+        <li>支持最多 3 层嵌套，超出深度限制会显示提示</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">7</div>
+    <div class="step-body">
+      <h4>&#9881;&#65039; 个性化设置</h4>
+      <p>按下 <kbd>Ctrl+,</kbd> 或通过菜单打开设置面板：</p>
+      <ul>
+        <li><strong>悬浮预览：</strong>启用/禁用紧凑卡片 Hover 预览，选择跟随白板或屏幕固定定位</li>
+        <li><strong>背景样式：</strong>切换为网格、点阵或纯色背景</li>
+        <li><strong>界面主题：</strong>在 9 套主题间自由切换，即切即用</li>
+        <li><strong>界面字体：</strong>切换 9 种字体，支持中文字体</li>
+        <li><strong>调试模式：</strong>开启后显示卡片调试信息面板</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">8</div>
+    <div class="step-body">
+      <h4>&#128220; 编辑卡片内容</h4>
+      <p><strong>Markdown 卡片：</strong>展开模式下直接点击内容区进入编辑，基于 Milkdown 引擎提供：</p>
+      <ul>
+        <li>标题 H1-H5、粗体、斜体、删除线</li>
+        <li>有序/无序列表、任务列表</li>
+        <li>代码块（带语法高亮背景）、行内代码</li>
+        <li>引用块、分割线、表格</li>
+        <li>超链接、图片嵌入</li>
+      </ul>
+      <p><strong>文本卡片：</strong>简单的纯文本编辑</p>
+      <p><strong>图片卡片：</strong>显示图片，支持常见格式</p>
+      <p><strong>全屏编辑：</strong>点击标题栏的全屏按钮进入沉浸式编辑，按 <kbd>ESC</kbd> 退出</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">9</div>
+    <div class="step-body">
+      <h4>&#128196; 文件管理</h4>
+      <p><strong>侧边栏</strong> 将工作区内容分为「白板」和「文件」两组展示：</p>
+      <ul>
+        <li><strong>白板列表：</strong>显示所有子白板，点击即可打开。当前白板有左侧高亮指示条</li>
+        <li><strong>文件列表：</strong>显示当前白板内的文件，可拖拽到白板画布或看板中</li>
+        <li><strong>右键菜单：</strong>在白板或文件上右键，可重命名或删除</li>
+        <li><strong>折叠分组：</strong>白板和文件分组可折叠收缩</li>
+        <li><strong>侧边栏宽度：</strong>拖拽侧边栏右边框调整宽度范围 180px-480px</li>
+        <li><strong>收起模式：</strong>点击收起按钮，侧边栏缩小为图标栏，保留基本导航</li>
+      </ul>
+      <p>创建新白板：点击侧边栏顶部的 <strong>"新建白板"</strong> 按钮。</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">10</div>
+    <div class="step-body">
+      <h4>&#9000; 快捷键参考</h4>
+      <ul>
+        <li><kbd>Ctrl+Z</kbd> — 撤销</li>
+        <li><kbd>Ctrl+Y</kbd> 或 <kbd>Ctrl+Shift+Z</kbd> — 重做</li>
+        <li><kbd>Ctrl+,</kbd> — 打开设置</li>
+        <li><kbd>ESC</kbd> — 关闭设置/全屏编辑/取消操作</li>
+        <li><strong>右键拖拽</strong> — 平移白板</li>
+        <li><strong>滚轮</strong> — 缩放白板（以鼠标为中心）</li>
+        <li><strong>左键框选</strong> — 在白板空白处拖拽框选多个卡片</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+</section>
+
+</div>
+
+<footer>
+  <p>CardMark v0.1.0 &mdash; 基于 Electron + React + TypeScript 构建</p>
+  <p style="margin-top:4px;font-size:0.8rem;">
+    项目源码完全基于本地文件系统，你的数据永远属于你自己。
+  </p>
+</footer>
+
+</body>
+</html>

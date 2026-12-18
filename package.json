@@ -1,0 +1,96 @@
+{
+  "name": "cardmark",
+  "version": "0.1.0",
+  "description": "白板即文件夹 - 卡片管理工具",
+  "author": "Bingle233 <48716236+Bingle233@users.noreply.github.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Bingle233/cardmark.git"
+  },
+  "homepage": "https://github.com/Bingle233/cardmark#readme",
+  "bugs": {
+    "url": "https://github.com/Bingle233/cardmark/issues"
+  },
+  "keywords": [
+    "electron",
+    "react",
+    "whiteboard",
+    "markdown",
+    "note-taking",
+    "kanban",
+    "local-first"
+  ],
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
+    "generate-icons": "electron scripts/generate-icons.js",
+    "electron:build": "npm run generate-icons && vite build && electron-builder",
+    "electron:preview": "vite build && cross-env NODE_ENV=production electron ."
+  },
+  "dependencies": {
+    "@milkdown/core": "^7.20.0",
+    "@milkdown/plugin-highlight": "^7.20.0",
+    "@milkdown/plugin-history": "^7.20.0",
+    "@milkdown/plugin-listener": "^7.20.0",
+    "@milkdown/preset-commonmark": "^7.20.0",
+    "@milkdown/preset-gfm": "^7.20.0",
+    "@milkdown/react": "^7.20.0",
+    "@milkdown/theme-nord": "^7.20.0",
+    "prismjs": "^1.30.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "refractor": "^5.0.0",
+    "zustand": "^4.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/typography": "^0.5.19",
+    "@types/prismjs": "^1.26.6",
+    "@types/react": "^18.2.43",
+    "@types/react-dom": "^18.2.17",
+    "@vitejs/plugin-react": "^4.2.1",
+    "autoprefixer": "^10.4.16",
+    "concurrently": "^8.2.2",
+    "cross-env": "^7.0.3",
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1",
+    "postcss": "^8.4.32",
+    "tailwindcss": "^3.4.0",
+    "typescript": "^5.2.2",
+    "vite": "^5.0.8",
+    "wait-on": "^7.2.0"
+  },
+  "build": {
+    "appId": "com.cardmark.app",
+    "productName": "CardMark",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "public/**/*",
+      "window-stack.svg"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "electron/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "electron/icon.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "electron/icon.png"
+    }
+  }
+}

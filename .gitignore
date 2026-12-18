@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-electron/
+release/
+release-build/
+release-dist/
+release-setup/
+build/
+*.exe
+*.blockmap
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+.trae/
+.codebuddy/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Cache
+.cache/
+.parcel-cache/
+
+# Test
+coverage/
+
+# Old git backup
+.git_backup/
