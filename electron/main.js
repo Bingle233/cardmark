@@ -47,25 +47,25 @@ async function createWindow() {
 
   // 开发模式：加载 Vite 开发服务器
   if (process.env.NODE_ENV === 'development') {
-    // 尝试多个端口
-    const ports = [5173, 5174, 5175, 5176, 5177]
     let loaded = false
-    
-    for (const port of ports) {
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+
+    // 重试加载 Vite 开发服务器（最多 30 次，每次间隔 1 秒）
+    for (let attempt = 0; attempt < 30 && !loaded; attempt++) {
       try {
-        await mainWindow.loadURL(`http://localhost:${port}`)
-        console.log(`Loaded from port ${port}`)
+        await mainWindow.loadURL('http://localhost:5173/')
+        console.log(`Loaded Vite dev server (attempt ${attempt + 1})`)
         loaded = true
-        break
       } catch (error) {
-        console.log(`Port ${port} not available, trying next...`)
+        console.log(`Attempt ${attempt + 1} failed: ${error.message}`)
+        await sleep(1000)
       }
     }
-    
+
     if (!loaded) {
-      console.error('Failed to load Vite dev server')
+      console.error('Failed to load Vite dev server after 30 attempts')
     }
-    
+
     mainWindow.webContents.openDevTools()
   } else {
     // 生产模式：加载打包后的文件
