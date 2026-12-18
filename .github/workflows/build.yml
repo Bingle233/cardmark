@@ -69,5 +69,5 @@ jobs:
             |---|---|
             | Windows | `CardMark-*-win-x64-Setup.exe` |
             | macOS（M1/M2/M3/M4 芯片） | `CardMark-*-mac-arm64.dmg` |
-            | Linux | `CardMark-*-linux-x64.AppImage` |
+            | Linux | `CardMark-*-linux-x86_64.AppImage` |
           generate_release_notes: true
