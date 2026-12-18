@@ -63,4 +63,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
+          body: |
+            ## 下载指南
+            | 平台 | 文件 |
+            |---|---|
+            | Windows | `CardMark-*-win-x64-Setup.exe` |
+            | macOS（M1/M2/M3/M4 芯片） | `CardMark-*-mac-arm64.dmg` |
+            | Linux | `CardMark-*-linux-x64.AppImage` |
           generate_release_notes: true

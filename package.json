@@ -78,7 +78,8 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "electron/icon.png"
+      "icon": "electron/icon.png",
+      "artifactName": "CardMark-${version}-${os}-${arch}-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -86,11 +87,13 @@
     },
     "mac": {
       "target": "dmg",
-      "icon": "electron/icon.png"
+      "icon": "electron/icon.png",
+      "artifactName": "CardMark-${version}-${os}-${arch}.${ext}"
     },
     "linux": {
       "target": "AppImage",
-      "icon": "electron/icon.png"
+      "icon": "electron/icon.png",
+      "artifactName": "CardMark-${version}-${os}-${arch}.${ext}"
     }
   }
 }
