@@ -74,7 +74,11 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
   const updateCardPosition = useBoardStore((state) => state.updateCardPosition)
   const updateCardSize = useBoardStore((state) => state.updateCardSize)
   const updateCardDisplayMode = useBoardStore((state) => state.updateCardDisplayMode)
-  const boardVersion = useBoardStore((state) => state.boardVersion)
+  // 只订阅当前子白板的版本号，其他白板变化不会触发本白板重载
+  const boardVersion = useBoardStore((state) => {
+    if (!boardPath) return 0
+    return state.boardVersions[normalizePath(boardPath)] ?? 0
+  })
   const { 
     selectedCard: storeSelectedCard, 
     setSelectedCard: storeSetSelectedCard, 
@@ -93,6 +97,8 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
   const viewportInitializedRef = useRef(false)
   const [isLoading, setIsLoading] = useState(isEmbedded)
   const [error, setError] = useState<string | null>(null)
+  // 已成功加载的白板路径：同一白板的后台刷新不显示加载态，避免整块卡片被卸载重建
+  const loadedBoardPathRef = useRef<string | null>(null)
   
   // 加载子白板数据
   useEffect(() => {
@@ -102,16 +108,21 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
     let cancelled = false
     
     async function load() {
-      setIsLoading(true)
+      // 首次加载/切换白板时显示加载态；同一白板的刷新静默进行
+      if (loadedBoardPathRef.current !== path) {
+        setIsLoading(true)
+      }
       setError(null)
       try {
         const data = await loadBoard(path)
         if (!cancelled) {
           setLocalBoard(data)
+          loadedBoardPathRef.current = path
           setIsLoading(false)
         }
       } catch (err) {
         if (!cancelled) {
+          console.error('加载子白板失败:', err)
           setError('加载失败')
           setIsLoading(false)
         }
@@ -319,7 +330,6 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
     startExternalDrag,
   } = useBoardDrag({
     isEmbedded,
-    boardPath,
     effectiveBoard,
     currentBoardPath: effectiveBoardPath,
     viewportRef,
@@ -327,7 +337,6 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
     sourceAccumulatedZoom,
     setSelectedCard,
     doUpdateCardPosition,
-    setLocalBoard,
     selectedCards,
   })
   

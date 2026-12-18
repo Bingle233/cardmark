@@ -17,10 +17,14 @@ interface BoardState {
   workspacePath: string | null
   workspaceItems: WorkspaceItem[]
   isLoading: boolean
-  /** 白板数据版本号，变更时递增，用于通知子白板刷新 */
-  boardVersion: number
+  /** 各白板的数据版本号（按规范化路径记录），用于只刷新受影响的子白板 */
+  boardVersions: Record<string, number>
   
   setWorkspacePath: (path: string | null) => void
+  /** 标记某个白板的数据已变化，通知挂载中的该白板刷新 */
+  invalidateBoard: (boardPath: string) => void
+  /** 同时标记多个白板的数据已变化 */
+  invalidateBoards: (boardPaths: string[]) => void
   loadWorkspace: (path: string) => Promise<boolean>
   openBoard: (boardPath: string) => Promise<void>
   /** 返回上一级白板（打开父白板） */
@@ -59,6 +63,8 @@ interface BoardState {
   addCardToKanban: (kanbanId: string, cardName: string, insertIndex?: number) => void
   /** 将卡片从看板移出到白板（从看板消失，重新出现在白板画布上） */
   removeCardFromKanban: (kanbanId: string, cardName: string, dropPosition?: { x: number; y: number }) => void
+  /** 移除卡片记录（不删除物理文件），同时清理连线与看板引用 */
+  removeCardRecord: (cardName: string, boardPath?: string) => Promise<boolean>
   /** 重命名卡片（文件 + 内存数据同步更新，无需 reload） */
   renameCard: (cardName: string, newName: string) => Promise<boolean>
 }
@@ -102,9 +108,27 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   workspacePath: null,
   workspaceItems: [],
   isLoading: false,
-  boardVersion: 0,
+  boardVersions: {},
   
   setWorkspacePath: (path) => set({ workspacePath: path }),
+
+  /** 标记白板数据已变化（仅刷新该白板） */
+  invalidateBoard: (boardPath) => {
+    get().invalidateBoards([boardPath])
+  },
+
+  /** 批量标记白板数据已变化（去重后递增各自版本） */
+  invalidateBoards: (boardPaths) => {
+    if (boardPaths.length === 0) return
+    const keys = new Set(boardPaths.map(normalizePath))
+    set((state) => {
+      const boardVersions = { ...state.boardVersions }
+      for (const key of keys) {
+        boardVersions[key] = (boardVersions[key] || 0) + 1
+      }
+      return { boardVersions }
+    })
+  },
   
   loadWorkspace: async (path) => {
     set({ isLoading: true, workspacePath: path })
@@ -383,7 +407,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
         
         set({ currentBoard: newBoard })
       } else {
-        // 子白板：加载子白板数据，移除卡片后保存，再递增 boardVersion 触发子白板刷新
+        // 子白板：加载子白板数据，移除卡片后保存，再通知该子白板刷新
         const subBoard = await loadBoard(targetBoardPath)
         let cards = subBoard.cards.filter(c => c.name !== cardName)
         const links = (subBoard.links || []).filter(
@@ -404,7 +428,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
         }
         const newSubBoard = { ...subBoard, cards, links, kanbans }
         saveBoardData(targetBoardPath, newSubBoard)
-        set({ boardVersion: get().boardVersion + 1 })
+        get().invalidateBoard(targetBoardPath)
       }
       
       // 3. 刷新工作区项目列表
@@ -689,7 +713,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
             return { currentBoard: newBoard }
           })
         } else {
-          // 子白板：更新 board.json 并递增 boardVersion 通知子白板刷新
+          // 子白板：更新 board.json 并通知该子白板刷新
           const cards = sourceBoard.cards.map(c =>
             c.name === cardName 
               ? { ...c, x: position.x, y: position.y, width: position.width, height: position.height }
@@ -697,7 +721,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
           )
           const newBoard = { ...sourceBoard, cards }
           saveBoardData(sourceBoard.path, newBoard)
-          set({ boardVersion: get().boardVersion + 1 })
+          get().invalidateBoard(sourceBoard.path)
         }
         return true
       }
@@ -728,10 +752,14 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       const newSourceBoard = { ...sourceBoard, cards: sourceCards, links: sourceLinks, kanbans: sourceKanbans }
       await saveBoardDataImmediate(sourceBoard.path, newSourceBoard)
       
-      // 3. 加载目标白板并添加卡片
+      // 3. 获取目标白板并添加卡片
+      // 如果目标是当前根白板，直接用内存中的最新数据，无需重新读盘
+      const latestCurrentBoard = get().currentBoard
+      const isTargetCurrentBoard = !!latestCurrentBoard
+        && normalizePath(targetContainerPath) === normalizePath(latestCurrentBoard.path)
       // 注意：moveFile 已将文件移入目标目录，loadBoard 扫描文件系统时会包含该文件
       // 所以需要更新而非重复添加
-      const targetBoard = await loadBoard(targetContainerPath)
+      const targetBoard = isTargetCurrentBoard ? latestCurrentBoard : await loadBoard(targetContainerPath)
       const movedCard: CardLayout = {
         ...card,
         x: position.x,
@@ -749,25 +777,26 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       // 使用立即保存确保目标白板数据落盘
       await saveBoardDataImmediate(targetContainerPath, newTargetBoard)
       
-      // 4. 更新状态
+      // 4. 更新状态：只通知真正发生变化的嵌入白板刷新
+      const invalidatedPaths: string[] = []
       if (isFromCurrentBoard) {
-        // 卡片从根白板移出：更新 currentBoard
-        set({ currentBoard: newSourceBoard, boardVersion: get().boardVersion + 1 })
-        
+        // 卡片从根白板移出：更新 currentBoard，只需刷新目标（嵌入）白板
+        set({ currentBoard: newSourceBoard })
         pushHistory({
           cards: newSourceBoard.cards,
           kanbans: newSourceBoard.kanbans || [],
           links: newSourceBoard.links || []
         })
+        invalidatedPaths.push(targetContainerPath)
+      } else if (isTargetCurrentBoard) {
+        // 卡片从子白板移入根白板：更新 currentBoard，只需刷新源（嵌入）白板
+        set({ currentBoard: newTargetBoard })
+        invalidatedPaths.push(effectiveSourcePath)
       } else {
-        // 卡片从子白板移出：只递增 boardVersion 让子白板刷新
-        // 同时如果目标是根白板，也需要刷新 currentBoard
-        if (currentBoard && normalizePath(targetContainerPath) === normalizePath(currentBoard.path)) {
-          set({ currentBoard: newTargetBoard, boardVersion: get().boardVersion + 1 })
-        } else {
-          set({ boardVersion: get().boardVersion + 1 })
-        }
+        // 嵌入白板之间的移动：源和目标都需要刷新
+        invalidatedPaths.push(effectiveSourcePath, targetContainerPath)
       }
+      get().invalidateBoards(invalidatedPaths)
       
       // 5. 刷新工作区项目列表
       await get().refreshWorkspaceItems()
@@ -962,6 +991,52 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       
       return { currentBoard: newBoard }
     })
+  },
+  
+  /**
+   * 移除卡片记录（不删除物理文件），同时清理连线和看板引用。
+   * 用于卡片文件已被移出白板目录（如拖到侧边栏）的场景，避免卡片以无文件幽灵形式回到画布。
+   */
+  removeCardRecord: async (cardName, boardPath) => {
+    const { currentBoard } = get()
+    const targetPath = boardPath || currentBoard?.path
+    if (!targetPath) return false
+
+    try {
+      const isCurrentBoard = !!currentBoard && normalizePath(currentBoard.path) === normalizePath(targetPath)
+      // 当前白板使用内存中的最新数据，其他（嵌入子）白板从磁盘加载
+      const targetBoard = isCurrentBoard ? currentBoard : await loadBoard(targetPath)
+
+      const cards = targetBoard.cards.filter(c => c.name !== cardName)
+      const links = (targetBoard.links || []).filter(
+        link => link.fromCard !== cardName && link.toCard !== cardName
+      )
+      const kanbans = (targetBoard.kanbans || []).map(k => ({
+        ...k,
+        cardNames: k.cardNames.filter(name => name !== cardName),
+      }))
+
+      const newBoard = { ...targetBoard, cards, links, kanbans }
+
+      if (isCurrentBoard) {
+        await saveBoardData(targetBoard.path, newBoard)
+        pushHistory({
+          cards: newBoard.cards,
+          kanbans: newBoard.kanbans || [],
+          links: newBoard.links || [],
+        })
+        set({ currentBoard: newBoard })
+      } else {
+        await saveBoardDataImmediate(targetPath, newBoard)
+        // 通知该嵌入白板刷新
+        get().invalidateBoard(targetPath)
+      }
+
+      return true
+    } catch (error) {
+      console.error('移除卡片记录失败:', error)
+      return false
+    }
   },
   
   /** 重命名卡片（文件 + 内存数据同步更新，无需 reload） */

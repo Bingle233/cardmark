@@ -59,6 +59,8 @@ export default function Sidebar() {
   const resizeStartRef = useRef<{ x: number; width: number } | null>(null)
   // 工作区菜单引用（用于点击外部关闭）
   const workspaceMenuRef = useRef<HTMLDivElement>(null)
+  // 工作区菜单的 fixed 定位坐标
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null)
 
   /** 开始拖动调整侧边栏宽度 */
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
@@ -388,6 +390,19 @@ export default function Sidebar() {
             <button
               onClick={(e) => {
                 e.stopPropagation()
+                if (!workspaceMenuOpen) {
+                  // 计算按钮位置，菜单左对齐按钮，但确保不超出窗口左边界
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  const menuWidth = 220
+                  // 优先左对齐按钮左边缘；如果会超出右侧窗口，则右对齐按钮右边缘
+                  let left = rect.left
+                  if (left + menuWidth > window.innerWidth) {
+                    left = window.innerWidth - menuWidth - 8
+                  }
+                  // 确保不超出左侧窗口
+                  if (left < 8) left = 8
+                  setMenuPosition({ top: rect.bottom + 4, left })
+                }
                 setWorkspaceMenuOpen(!workspaceMenuOpen)
               }}
               className="p-1.5 hover:bg-cream-200 rounded-card-sm transition-colors"
@@ -396,10 +411,11 @@ export default function Sidebar() {
               <MoreIcon className="w-4 h-4 text-cream-500" />
             </button>
 
-            {/* 下拉菜单 */}
-            {workspaceMenuOpen && (
+            {/* 下拉菜单 - 使用 fixed 定位避免被祖先 overflow 裁剪 */}
+            {workspaceMenuOpen && menuPosition && (
               <div
-                className="absolute top-full right-0 mt-1 bg-cream-50 rounded-card shadow-dropdown border border-ui-border py-1 min-w-[160px] z-50"
+                className="fixed bg-cream-50 rounded-card shadow-dropdown border border-ui-border py-1 w-[220px] z-[9999]"
+                style={{ top: menuPosition.top, left: menuPosition.left }}
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
