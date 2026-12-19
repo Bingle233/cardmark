@@ -7,14 +7,21 @@
  * - 右键删除连线
  */
 
-import { useState, useEffect, useRef, memo } from 'react'
+import { useState, useEffect, useRef, memo, useId } from 'react'
 import { useBoardStore, useUIStore } from '@/stores'
 import { CardLayout, CardLink, AnchorDirection, COMPACT_HEIGHT } from '@/types'
+import { normalizePath } from '@/utils'
 
 interface CardLinksProps {
   cards: CardLayout[]
   /** 连线数据（不传则从 currentBoard 读取） */
   links?: CardLink[]
+  /** 当前白板路径（用于判断连线引导线是否属于本白板） */
+  boardPath?: string
+  /** 当前白板累计缩放（含父级），用于右键菜单坐标换算和反向缩放 */
+  accumulatedZoom?: number
+  /** 删除连线实现（嵌入子白板传本地实现；不传则使用 store） */
+  onDeleteLink?: (linkId: string) => void
 }
 
 /** 获取卡片的实际显示高度（紧凑模式使用 COMPACT_HEIGHT） */
@@ -178,13 +185,28 @@ function calculateLinkPath(
 /** 卡片连线组件 - 支持贝塞尔曲线、箭头、引导线、右键删除 */
 export default memo(CardLinks)
 
-function CardLinks({ cards, links: linksProp }: CardLinksProps) {
+function CardLinks({ cards, links: linksProp, boardPath, accumulatedZoom, onDeleteLink }: CardLinksProps) {
   const { currentBoard, deleteLink } = useBoardStore()
-  const { isCreatingLink, linkStartCard, linkStartAnchor, linkMousePos, viewport } = useUIStore()
+  const { isCreatingLink, linkStartCard, linkStartBoardPath, linkStartAnchor, linkMousePos } = useUIStore()
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; linkId: string } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
+  // 每个 CardLinks 实例使用独立的 marker id，避免多个白板同时渲染时 id 冲突
+  const markerBaseId = useId().replace(/:/g, '')
+  const arrowId = `cardmark-arrow-${markerBaseId}`
+  const guideArrowId = `cardmark-arrow-guide-${markerBaseId}`
+
   const links = linksProp ?? currentBoard?.links ?? []
+  const deleteLinkFn = onDeleteLink ?? deleteLink
+  const effectiveZoom = accumulatedZoom || 1
+
+  // 只有发起连线的白板才显示引导线；嵌入子白板各自使用自己的路径与坐标
+  const activeBoardPath = normalizePath(boardPath || currentBoard?.path || '')
+  const isLinkSourceBoard = isCreatingLink && (
+    linkStartBoardPath
+      ? normalizePath(linkStartBoardPath) === activeBoardPath
+      : normalizePath(currentBoard?.path || '') === activeBoardPath
+  )
 
   // 点击空白处关闭右键菜单（使用 mousedown capture，参考 CardHeader blur 修复）
   useEffect(() => {
@@ -200,7 +222,7 @@ function CardLinks({ cards, links: linksProp }: CardLinksProps) {
 
   // 计算引导线（连线创建中，使用白板逻辑坐标）
   const guideLine = (() => {
-    if (!isCreatingLink || !linkStartCard) return null
+    if (!isLinkSourceBoard || !linkStartCard) return null
 
     const startCard = cards.find(c => c.name === linkStartCard)
     if (!startCard) return null
@@ -233,7 +255,7 @@ function CardLinks({ cards, links: linksProp }: CardLinksProps) {
     position: 'absolute' as const,
     left: contextMenu.x,
     top: contextMenu.y,
-    transform: `scale(${1 / viewport.zoom})`,
+    transform: `scale(${1 / effectiveZoom})`,
     transformOrigin: 'top left' as const,
     zIndex: 200,
   } : null
@@ -254,7 +276,7 @@ function CardLinks({ cards, links: linksProp }: CardLinksProps) {
         {/* SVG 箭头 marker 定义 */}
         <defs>
           <marker
-            id="arrowhead"
+            id={arrowId}
             markerWidth="10"
             markerHeight="7"
             refX="9"
@@ -266,7 +288,7 @@ function CardLinks({ cards, links: linksProp }: CardLinksProps) {
           </marker>
           {/* 引导线用的半透明箭头 */}
           <marker
-            id="arrowhead-guide"
+            id={guideArrowId}
             markerWidth="10"
             markerHeight="7"
             refX="9"
@@ -306,8 +328,8 @@ function CardLinks({ cards, links: linksProp }: CardLinksProps) {
                   // svgRect 已经包含了 viewport 偏移，所以只需 (clientXY - rect) / zoom
                   const svg = e.currentTarget.closest('svg')!
                   const svgRect = svg.getBoundingClientRect()
-                  const logicalX = (e.clientX - svgRect.left) / viewport.zoom + 10
-                  const logicalY = (e.clientY - svgRect.top) / viewport.zoom + 10
+                  const logicalX = (e.clientX - svgRect.left) / effectiveZoom + 10
+                  const logicalY = (e.clientY - svgRect.top) / effectiveZoom + 10
                   
                   setContextMenu({ x: logicalX, y: logicalY, linkId: link.id })
                 }}
@@ -319,7 +341,7 @@ function CardLinks({ cards, links: linksProp }: CardLinksProps) {
                 strokeWidth="2"
                 fill="none"
                 strokeDasharray={style === 'dashed' ? '5,5' : 'none'}
-                markerEnd="url(#arrowhead)"
+                markerEnd={`url(#${arrowId})`}
                 className="transition-all duration-150 pointer-events-none"
               />
             </g>
@@ -334,7 +356,7 @@ function CardLinks({ cards, links: linksProp }: CardLinksProps) {
             strokeWidth="3"
             fill="none"
             strokeDasharray="8,4"
-            markerEnd="url(#arrowhead-guide)"
+            markerEnd={`url(#${guideArrowId})`}
             className="pointer-events-none"
             opacity={0.8}
           />
@@ -351,7 +373,7 @@ function CardLinks({ cards, links: linksProp }: CardLinksProps) {
         >
           <button
             onClick={() => {
-              deleteLink(contextMenu.linkId)
+              deleteLinkFn(contextMenu.linkId)
               setContextMenu(null)
             }}
             className="w-full px-3 py-1.5 text-left text-sm text-danger-500 hover:bg-danger-50 flex items-center gap-2"

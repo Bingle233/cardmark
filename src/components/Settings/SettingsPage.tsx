@@ -8,8 +8,17 @@
  * - ESC 键关闭
  */
 
-import { useEffect, useCallback } from 'react'
-import { useSettingsStore, useUIStore, FONT_OPTIONS, THEME_OPTIONS } from '@/stores'
+import { useEffect, useCallback, useState, useRef } from 'react'
+import {
+  useSettingsStore,
+  useUIStore,
+  FONT_OPTIONS,
+  THEME_OPTIONS,
+  HOVER_PREVIEW_TRIGGER_DELAY_MIN,
+  HOVER_PREVIEW_TRIGGER_DELAY_MAX,
+  HOVER_PREVIEW_CLOSE_DELAY_MIN,
+  HOVER_PREVIEW_CLOSE_DELAY_MAX,
+} from '@/stores'
 import type { HoverPreviewPositionMode, BoardBackground, ThemeMode, FontFamily } from '@/stores'
 
 /** 开关组件 */
@@ -94,6 +103,94 @@ function Select({
   )
 }
 
+/** 数值输入组件 —— 失焦或回车时提交，自动限制在 [min, max] 区间内 */
+function NumberInput({
+  value,
+  onChange,
+  label,
+  description,
+  min,
+  max,
+  step = 50,
+  unit = 'ms',
+}: {
+  value: number
+  onChange: (value: number) => void
+  label: string
+  description?: string
+  min: number
+  max: number
+  step?: number
+  unit?: string
+}) {
+  // 草稿值：允许用户输入过程中暂时为空或非法，提交时再校验
+  const [draft, setDraft] = useState(String(value))
+  // 标记 Esc 取消输入，避免随后的 blur 把取消的值又提交回去
+  const cancelRef = useRef(false)
+
+  // 外部值变化时同步草稿（例如持久化恢复、被其他设置修正）
+  useEffect(() => {
+    setDraft(String(value))
+  }, [value])
+
+  /** 提交草稿：非法值恢复原值，超范围值钳制到边界 */
+  const commit = () => {
+    const parsed = Number(draft)
+    if (draft.trim() === '' || Number.isNaN(parsed)) {
+      setDraft(String(value))
+      return
+    }
+    const clamped = Math.round(Math.min(max, Math.max(min, parsed)))
+    onChange(clamped)
+    setDraft(String(clamped))
+  }
+
+  return (
+    <div className="py-3">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium text-cream-600">{label}</div>
+          {description && (
+            <div className="text-xs text-cream-400 mt-1">{description}</div>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          <input
+            type="number"
+            value={draft}
+            min={min}
+            max={max}
+            step={step}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => {
+              if (cancelRef.current) {
+                cancelRef.current = false
+                return
+              }
+              commit()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                commit()
+                e.currentTarget.blur()
+              } else if (e.key === 'Escape') {
+                cancelRef.current = true
+                setDraft(String(value))
+                e.stopPropagation()
+                e.currentTarget.blur()
+              }
+            }}
+            className="w-20 px-2 py-1.5 text-sm text-right border border-ui-border rounded-lg
+              focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent
+              bg-cream-50"
+          />
+          <span className="text-xs text-cream-400 w-6">{unit}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** 设置分组组件 */
 function SettingGroup({ 
   title, 
@@ -124,6 +221,10 @@ export default function SettingsPage() {
     setHoverPreviewEnabled,
     hoverPreviewPositionMode,
     setHoverPreviewPositionMode,
+    hoverPreviewTriggerDelay,
+    setHoverPreviewTriggerDelay,
+    hoverPreviewCloseDelay,
+    setHoverPreviewCloseDelay,
     debugModeEnabled,
     setDebugModeEnabled,
     boardBackground,
@@ -198,6 +299,24 @@ export default function SettingsPage() {
                 { value: 'follow-board', label: '跟随白板' },
                 { value: 'fixed-screen', label: '屏幕固定' },
               ]}
+            />
+            <NumberInput
+              value={hoverPreviewTriggerDelay}
+              onChange={setHoverPreviewTriggerDelay}
+              label="触发延迟"
+              description={`鼠标停留在紧凑卡片上多久后弹出预览（${HOVER_PREVIEW_TRIGGER_DELAY_MIN} ~ ${HOVER_PREVIEW_TRIGGER_DELAY_MAX} ms）`}
+              min={HOVER_PREVIEW_TRIGGER_DELAY_MIN}
+              max={HOVER_PREVIEW_TRIGGER_DELAY_MAX}
+              step={50}
+            />
+            <NumberInput
+              value={hoverPreviewCloseDelay}
+              onChange={setHoverPreviewCloseDelay}
+              label="失焦关闭延迟"
+              description={`鼠标离开后多久自动关闭预览（${HOVER_PREVIEW_CLOSE_DELAY_MIN} ~ ${HOVER_PREVIEW_CLOSE_DELAY_MAX} ms）`}
+              min={HOVER_PREVIEW_CLOSE_DELAY_MIN}
+              max={HOVER_PREVIEW_CLOSE_DELAY_MAX}
+              step={100}
             />
           </SettingGroup>
           

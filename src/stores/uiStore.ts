@@ -39,11 +39,13 @@ interface UIState {
   // 连线创建状态
   isCreatingLink: boolean
   linkStartCard: string | null
+  /** 连线起始卡片所属白板路径（用于多白板并存时定位连线发起方） */
+  linkStartBoardPath: string | null
   /** 连线起始锚点方向 */
   linkStartAnchor: 'top' | 'right' | 'bottom' | 'left' | null
-  /** 连线拖拽中的鼠标位置（白板逻辑坐标） */
+  /** 连线拖拽中的鼠标位置（发起连线的白板逻辑坐标） */
   linkMousePos: { x: number; y: number } | null
-  startCreatingLink: (cardName: string, direction?: 'top' | 'right' | 'bottom' | 'left' | null) => void
+  startCreatingLink: (cardName: string, direction?: 'top' | 'right' | 'bottom' | 'left' | null, boardPath?: string) => void
   updateLinkMousePos: (x: number, y: number) => void
   finishCreatingLink: () => void
   cancelCreatingLink: () => void
@@ -90,6 +92,10 @@ interface UIState {
   fullscreenType: 'content' | 'container' | null
   openFullscreen: (cardName: string, type: 'content' | 'container') => void
   closeFullscreen: () => void
+  /** 关闭动画进行中（此时遮罩仍挂载以拦截点击，防止误触主窗口控制按钮） */
+  fullscreenClosing: boolean
+  /** 关闭动画结束后真正卸载全屏 */
+  finishCloseFullscreen: () => void
   
   // 设置页面状态
   settingsPageOpen: boolean
@@ -133,17 +139,19 @@ export const useUIStore = create<UIState>((set) => ({
   
   isCreatingLink: false,
   linkStartCard: null,
+  linkStartBoardPath: null,
   linkStartAnchor: null,
   linkMousePos: null,
-  startCreatingLink: (cardName, direction) => set({ 
+  startCreatingLink: (cardName, direction, boardPath) => set({
     isCreatingLink: true, 
     linkStartCard: cardName, 
+    linkStartBoardPath: boardPath || null,
     linkStartAnchor: direction || null,
     linkMousePos: null,
   }),
   updateLinkMousePos: (x, y) => set({ linkMousePos: { x, y } }),
-  finishCreatingLink: () => set({ isCreatingLink: false, linkStartCard: null, linkStartAnchor: null, linkMousePos: null }),
-  cancelCreatingLink: () => set({ isCreatingLink: false, linkStartCard: null, linkStartAnchor: null, linkMousePos: null }),
+  finishCreatingLink: () => set({ isCreatingLink: false, linkStartCard: null, linkStartBoardPath: null, linkStartAnchor: null, linkMousePos: null }),
+  cancelCreatingLink: () => set({ isCreatingLink: false, linkStartCard: null, linkStartBoardPath: null, linkStartAnchor: null, linkMousePos: null }),
   
   hoverPreviews: {},
   setHoverPreview: (cardName, position) => set((state) => ({
@@ -198,8 +206,10 @@ export const useUIStore = create<UIState>((set) => ({
   
   fullscreenCard: null,
   fullscreenType: null,
-  openFullscreen: (cardName, type) => set({ fullscreenCard: cardName, fullscreenType: type }),
-  closeFullscreen: () => set({ fullscreenCard: null, fullscreenType: null }),
+  fullscreenClosing: false,
+  openFullscreen: (cardName, type) => set({ fullscreenCard: cardName, fullscreenType: type, fullscreenClosing: false }),
+  closeFullscreen: () => set({ fullscreenClosing: true }),
+  finishCloseFullscreen: () => set({ fullscreenCard: null, fullscreenType: null, fullscreenClosing: false }),
   
   settingsPageOpen: false,
   setSettingsPageOpen: (open) => set({ settingsPageOpen: open }),

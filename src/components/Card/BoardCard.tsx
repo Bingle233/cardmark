@@ -171,7 +171,7 @@ function BoardCard({
   
   // 锚点拖拽开始创建连线
   const handleStartLink = (cardName: string, direction: AnchorDirection) => {
-    startCreatingLink(cardName, direction)
+    startCreatingLink(cardName, direction, boardPath)
   }
   
   // 点击空白处关闭右键菜单（使用 mousedown capture，参考 CardHeader blur 修复）

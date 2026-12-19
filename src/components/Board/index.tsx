@@ -17,10 +17,10 @@
  */
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
-import { Board, HEADER_HEIGHT } from '@/types'
+import { Board, Kanban, CardLink, AnchorDirection, HEADER_HEIGHT } from '@/types'
 import { useBoardStore, useUIStore, useSettingsStore } from '@/stores'
 import { loadBoard, saveBoardData } from '@/services'
-import { normalizePath } from '@/utils'
+import { normalizePath, updateKanbanOnBoard, addCardToKanbanOnBoard, removeCardFromKanbanOnBoard } from '@/utils'
 import { RIGHT_DRAG_THRESHOLD, wasRightDragging, setRightDragFlag, clearRightDragFlag } from '@/utils/rightDragDetection'
 import { useBoardViewport } from '@/hooks/useBoardViewport'
 import { useBoardDrag } from '@/hooks/useBoardDrag'
@@ -89,7 +89,13 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
     removeHoverPreview,
     toggleHoverPreviewPinned,
   } = useUIStore()
-  const { hoverPreviewPositionMode, hoverPreviewEnabled, boardBackground } = useSettingsStore()
+  const {
+    hoverPreviewPositionMode,
+    hoverPreviewEnabled,
+    hoverPreviewTriggerDelay,
+    hoverPreviewCloseDelay,
+    boardBackground,
+  } = useSettingsStore()
   
   // ========== 子白板本地数据 ==========
   const [localBoard, setLocalBoard] = useState<Board | null>(null)
@@ -242,6 +248,72 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
     })
   }, [])
   
+  /** 子白板内的看板操作：与根白板走同一套纯函数逻辑，但直接更新本地白板数据 */
+  const updateKanbanLocal = useCallback((kanbanId: string, updatedKanban: Partial<Kanban>) => {
+    setLocalBoard(prevBoard => {
+      if (!prevBoard) return prevBoard
+      const newBoard = updateKanbanOnBoard(prevBoard, kanbanId, updatedKanban)
+      saveBoardData(prevBoard.path, newBoard)
+      return newBoard
+    })
+  }, [])
+
+  const addCardToKanbanLocal = useCallback((kanbanId: string, cardName: string, insertIndex?: number) => {
+    setLocalBoard(prevBoard => {
+      if (!prevBoard) return prevBoard
+      const newBoard = addCardToKanbanOnBoard(prevBoard, kanbanId, cardName, insertIndex)
+      if (!newBoard) return prevBoard
+      saveBoardData(prevBoard.path, newBoard)
+      return newBoard
+    })
+  }, [])
+
+  const removeCardFromKanbanLocal = useCallback((kanbanId: string, cardName: string, dropPosition?: { x: number; y: number }) => {
+    setLocalBoard(prevBoard => {
+      if (!prevBoard) return prevBoard
+      const newBoard = removeCardFromKanbanOnBoard(prevBoard, kanbanId, cardName, dropPosition)
+      if (!newBoard) return prevBoard
+      saveBoardData(prevBoard.path, newBoard)
+      return newBoard
+    })
+  }, [])
+
+  /** 在子白板的本地数据中创建连线 */
+  const createLinkLocal = useCallback((
+    fromCard: string,
+    toCard: string,
+    color?: string,
+    style?: 'solid' | 'dashed',
+    fromAnchor?: AnchorDirection,
+    toAnchor?: AnchorDirection
+  ) => {
+    setLocalBoard(prevBoard => {
+      if (!prevBoard) return prevBoard
+      const newLink: CardLink = {
+        id: `link-${Date.now()}`,
+        fromCard,
+        toCard,
+        fromAnchor,
+        toAnchor,
+        color: color || '#3b82f6',
+        style: style || 'solid',
+      }
+      const newBoard = { ...prevBoard, links: [...(prevBoard.links || []), newLink] }
+      saveBoardData(prevBoard.path, newBoard)
+      return newBoard
+    })
+  }, [])
+
+  /** 在子白板的本地数据中删除连线 */
+  const deleteLinkLocal = useCallback((linkId: string) => {
+    setLocalBoard(prevBoard => {
+      if (!prevBoard) return prevBoard
+      const newBoard = { ...prevBoard, links: (prevBoard.links || []).filter(link => link.id !== linkId) }
+      saveBoardData(prevBoard.path, newBoard)
+      return newBoard
+    })
+  }, [])
+
   const doUpdateCardPosition = isEmbedded ? updateCardPositionLocal : updateCardPosition
   const doUpdateCardSize = isEmbedded ? updateCardSizeLocal : updateCardSize
   const doUpdateCardDisplayMode = isEmbedded ? updateCardDisplayModeLocal : updateCardDisplayMode
@@ -337,6 +409,8 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
     sourceAccumulatedZoom,
     setSelectedCard,
     doUpdateCardPosition,
+    addCardToKanban: isEmbedded ? addCardToKanbanLocal : undefined,
+    removeCardFromKanban: isEmbedded ? removeCardFromKanbanLocal : undefined,
     selectedCards,
   })
   
@@ -358,8 +432,15 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
     setLocalBoard,
   })
   
-  // 连线创建（仅根白板需要，传入 containerRef 用于坐标转换）
-  useLinkCreation({ containerRef: isEmbedded ? null : containerRef })
+  // 连线创建：根白板和嵌入子白板都处理，但只响应由本白板发起的连线
+  useLinkCreation({
+    containerRef,
+    boardPath: effectiveBoardPath,
+    board: effectiveBoard,
+    viewportRef,
+    parentAccumulatedZoom,
+    createLink: isEmbedded ? createLinkLocal : undefined,
+  })
   
   // 侧边栏拖拽（仅根白板需要，避免嵌套白板重复创建幽灵元素）
   const {
@@ -452,8 +533,8 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
       if (!hoverPreviews[cardName]) {
         setHoverPreview(cardName, position)
       }
-    }, 300)
-  }, [isEmbedded, effectiveBoard, viewport.zoom, setHoverPreview, hoverPreviewPositionMode, hoverPreviewEnabled, hoverPreviews])
+    }, hoverPreviewTriggerDelay)
+  }, [isEmbedded, effectiveBoard, viewport.zoom, setHoverPreview, hoverPreviewPositionMode, hoverPreviewEnabled, hoverPreviews, hoverPreviewTriggerDelay])
 
   const handleCardHoverEnd = useCallback((cardName: string) => {
     // 只清除该卡片自己的创建定时器（避免误伤其他卡片）
@@ -473,10 +554,10 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
       const timer = setTimeout(() => {
         removeHoverPreview(cardName)
         hoverCloseTimersRef.current.delete(cardName)
-      }, 600)
+      }, hoverPreviewCloseDelay)
       hoverCloseTimersRef.current.set(cardName, timer)
     }
-  }, [hoverPreviews, removeHoverPreview])
+  }, [hoverPreviews, removeHoverPreview, hoverPreviewCloseDelay])
 
   // ========== 卡片尺寸调整 ==========
   const handleCardSizeChange = useCallback((cardName: string, width: number, height: number) => {
@@ -642,10 +723,14 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
         {/* 白板画布 */}
         <div data-content-area style={transformStyle}>
 
-          {/* 连接线层 — 仅根白板 */}
-          {!isEmbedded && (
-            <CardLinks cards={effectiveBoard.cards.filter(c => !c.kanbanId)} />
-          )}
+          {/* 连接线层 — 根白板和嵌入子白板都渲染 */}
+          <CardLinks
+            cards={effectiveBoard.cards.filter(c => !c.kanbanId)}
+            links={isEmbedded ? (effectiveBoard.links || []) : undefined}
+            boardPath={effectiveBoardPath}
+            accumulatedZoom={sourceAccumulatedZoom}
+            onDeleteLink={isEmbedded ? deleteLinkLocal : undefined}
+          />
           
           {/* 卡片 — 只渲染可见区域内的卡片 */}
           {visibleCards.map(card => {
@@ -702,6 +787,11 @@ export default function BoardContainer({ boardPath, depth = 0, height, parentAcc
                     isSidebarDragOver={isSidebarDragging && targetKanbanId === card.name}
                     startExternalDrag={startExternalDrag}
                     sourceAccumulatedZoom={sourceAccumulatedZoom}
+                    boardData={isEmbedded ? effectiveBoard : undefined}
+                    onUpdateKanban={isEmbedded ? updateKanbanLocal : undefined}
+                    onUpdateCardDisplayMode={doUpdateCardDisplayMode}
+                    onRemoveCardFromKanban={isEmbedded ? removeCardFromKanbanLocal : undefined}
+                    onUpdateCardPosition={doUpdateCardPosition}
                   />
                 </div>
               )

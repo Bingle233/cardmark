@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { Board, CardLayout, CardLink, DisplayMode, Kanban, AnchorDirection } from '@/types'
 import { loadBoard, saveBoardData, saveBoardDataImmediate, createDirectory, writeFileContent, readSubDirectories, deleteFile, renameFile } from '@/services'
-import { getFileName, findEmptyPosition, normalizePath, DEFAULT_CARD_SIZE } from '@/utils'
+import { getFileName, findEmptyPosition, normalizePath, DEFAULT_CARD_SIZE, updateKanbanOnBoard, addCardToKanbanOnBoard, removeCardFromKanbanOnBoard } from '@/utils'
 import { pushHistory, undo as undoHistory, redo as redoHistory, canUndo, canRedo } from './historyManager'
 import { useUIStore } from './uiStore'
 
@@ -46,12 +46,13 @@ interface BoardState {
   redo: () => void
   canUndo: () => boolean
   canRedo: () => boolean
-  /** 跨容器移动卡片 */
+  /** 跨容器移动卡片；可同时指定要加入的目标看板（一次性完成移动与看板归属更新） */
   moveCardToContainer: (
     cardName: string, 
     targetContainerPath: string, 
     position: { x: number; y: number; width: number; height: number },
-    sourceBoardPath?: string
+    sourceBoardPath?: string,
+    targetKanban?: { kanbanId: string; insertIndex?: number }
   ) => Promise<boolean>
   /** 更新视口状态并持久化 */
   updateViewport: (viewport: { x: number; y: number; zoom: number }) => void
@@ -61,12 +62,14 @@ interface BoardState {
   updateKanban: (kanbanId: string, updatedKanban: Partial<Kanban>) => void
   /** 将卡片加入看板（从白板画布消失，出现在看板内） */
   addCardToKanban: (kanbanId: string, cardName: string, insertIndex?: number) => void
+  /** 将卡片加入指定白板（含嵌入子白板）里的看板 */
+  addCardToKanbanInBoard: (boardPath: string, kanbanId: string, cardName: string, insertIndex?: number) => Promise<boolean>
   /** 将卡片从看板移出到白板（从看板消失，重新出现在白板画布上） */
   removeCardFromKanban: (kanbanId: string, cardName: string, dropPosition?: { x: number; y: number }) => void
   /** 移除卡片记录（不删除物理文件），同时清理连线与看板引用 */
   removeCardRecord: (cardName: string, boardPath?: string) => Promise<boolean>
-  /** 重命名卡片（文件 + 内存数据同步更新，无需 reload） */
-  renameCard: (cardName: string, newName: string) => Promise<boolean>
+  /** 重命名卡片（文件 + 内存数据同步更新，无需 reload）；可指定嵌入子白板路径 */
+  renameCard: (cardName: string, newName: string, boardPath?: string) => Promise<boolean>
 }
 
 /** 生成默认白板名称 */
@@ -670,7 +673,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   canRedo: () => canRedo(),
   
   /** 跨容器移动卡片 */
-  moveCardToContainer: async (cardName, targetContainerPath, position, sourceBoardPath) => {
+  moveCardToContainer: async (cardName, targetContainerPath, position, sourceBoardPath, targetKanban) => {
     const { currentBoard, workspacePath } = get()
     if (!workspacePath) return false
     
@@ -773,7 +776,18 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       const targetCards = existingIndex >= 0
         ? targetBoard.cards.map((c, i) => i === existingIndex ? movedCard : c)
         : [...targetBoard.cards, movedCard]
-      const newTargetBoard = { ...targetBoard, cards: targetCards }
+      let newTargetBoard = { ...targetBoard, cards: targetCards }
+
+      // 如果目标是一个看板，直接把卡片归属写入目标白板数据，避免先落到画布再刷新一次
+      if (targetKanban) {
+        newTargetBoard = addCardToKanbanOnBoard(
+          newTargetBoard,
+          targetKanban.kanbanId,
+          cardName,
+          targetKanban.insertIndex
+        ) ?? newTargetBoard
+      }
+
       // 使用立即保存确保目标白板数据落盘
       await saveBoardDataImmediate(targetContainerPath, newTargetBoard)
       
@@ -885,11 +899,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set((state) => {
       if (!state.currentBoard) return state
       
-      const kanbans = (state.currentBoard.kanbans || []).map(k =>
-        k.id === kanbanId ? { ...k, ...updatedKanban } : k
-      )
-      
-      const newBoard = { ...state.currentBoard, kanbans }
+      const newBoard = updateKanbanOnBoard(state.currentBoard, kanbanId, updatedKanban)
       saveBoardData(state.currentBoard.path, newBoard)
       
       pushHistory({
@@ -907,45 +917,9 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set((state) => {
       if (!state.currentBoard) return state
       
-      const card = state.currentBoard.cards.find(c => c.name === cardName)
-      if (!card) return state
+      const newBoard = addCardToKanbanOnBoard(state.currentBoard, kanbanId, cardName, insertIndex)
+      if (!newBoard) return state
       
-      // 不能将看板卡片自身加入另一个看板
-      if (card.type === 'kanban') return state
-      // 不能将白板卡片加入看板（白板是容器，语义上不属于看板条目）
-      if (card.type === 'board') return state
-      
-      const kanban = (state.currentBoard.kanbans || []).find(k => k.id === kanbanId)
-      if (!kanban) return state
-      
-      // 卡片已经在这个看板中
-      if (kanban.cardNames.includes(cardName)) return state
-      
-      // 如果卡片之前在另一个看板中，先从旧看板移除
-      let kanbans = state.currentBoard.kanbans || []
-      if (card.kanbanId && card.kanbanId !== kanbanId) {
-        kanbans = kanbans.map(k =>
-          k.id === card.kanbanId
-            ? { ...k, cardNames: k.cardNames.filter(name => name !== cardName) }
-            : k
-        )
-      }
-      
-      // 1. 设置卡片的 kanbanId
-      const cards = state.currentBoard.cards.map(c =>
-        c.name === cardName ? { ...c, kanbanId } : c
-      )
-      
-      // 2. 将卡片名称插入到看板的 cardNames 中
-      const insertAt = insertIndex !== undefined ? Math.min(insertIndex, kanban.cardNames.length) : kanban.cardNames.length
-      kanbans = kanbans.map(k => {
-        if (k.id !== kanbanId) return k
-        const newCardNames = [...k.cardNames]
-        newCardNames.splice(insertAt, 0, cardName)
-        return { ...k, cardNames: newCardNames }
-      })
-      
-      const newBoard = { ...state.currentBoard, cards, kanbans }
       saveBoardData(state.currentBoard.path, newBoard)
       
       pushHistory({
@@ -957,30 +931,50 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       return { currentBoard: newBoard }
     })
   },
+
+  /**
+   * 将卡片加入指定白板的看板。
+   * 目标为当前根白板时直接更新 store；目标为嵌入子白板时读盘修改、写盘并通知该子白板刷新。
+   */
+  addCardToKanbanInBoard: async (boardPath, kanbanId, cardName, insertIndex) => {
+    const targetPath = boardPath || get().currentBoard?.path
+    if (!targetPath) return false
+
+    try {
+      const { currentBoard } = get()
+      const isCurrentBoard = !!currentBoard && normalizePath(currentBoard.path) === normalizePath(targetPath)
+      const targetBoard = isCurrentBoard ? currentBoard : await loadBoard(targetPath)
+      const newBoard = addCardToKanbanOnBoard(targetBoard, kanbanId, cardName, insertIndex)
+      if (!newBoard) return false
+
+      if (isCurrentBoard) {
+        await saveBoardData(targetBoard.path, newBoard)
+        pushHistory({
+          cards: newBoard.cards,
+          kanbans: newBoard.kanbans || [],
+          links: newBoard.links || []
+        })
+        set({ currentBoard: newBoard })
+      } else {
+        await saveBoardDataImmediate(targetPath, newBoard)
+        get().invalidateBoard(targetPath)
+      }
+
+      return true
+    } catch (error) {
+      console.error('将卡片加入看板失败:', error)
+      return false
+    }
+  },
   
   /** 将卡片从看板移出到白板（从看板消失，重新出现在白板画布上） */
   removeCardFromKanban: (kanbanId, cardName, dropPosition) => {
     set((state) => {
       if (!state.currentBoard) return state
       
-      const card = state.currentBoard.cards.find(c => c.name === cardName)
-      if (!card || card.kanbanId !== kanbanId) return state
+      const newBoard = removeCardFromKanbanOnBoard(state.currentBoard, kanbanId, cardName, dropPosition)
+      if (!newBoard) return state
       
-      // 1. 清除卡片的 kanbanId，设置位置（优先使用 dropPosition，否则放在看板旁边）
-      const kanbanCard = state.currentBoard.cards.find(c => c.name === kanbanId)
-      const newX = dropPosition?.x ?? (kanbanCard ? kanbanCard.x + kanbanCard.width + 20 : card.x)
-      const newY = dropPosition?.y ?? (kanbanCard ? kanbanCard.y : card.y)
-      
-      const cards = state.currentBoard.cards.map(c =>
-        c.name === cardName ? { ...c, kanbanId: undefined, x: newX, y: newY } : c
-      )
-      
-      // 2. 从看板的 cardNames 中移除
-      const kanbans = (state.currentBoard.kanbans || []).map(k =>
-        k.id === kanbanId ? { ...k, cardNames: k.cardNames.filter(name => name !== cardName) } : k
-      )
-      
-      const newBoard = { ...state.currentBoard, cards, kanbans }
       saveBoardData(state.currentBoard.path, newBoard)
       
       pushHistory({
@@ -1039,57 +1033,67 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     }
   },
   
-  /** 重命名卡片（文件 + 内存数据同步更新，无需 reload） */
-  renameCard: async (cardName, newName) => {
+  /** 重命名卡片（文件 + 内存数据同步更新，无需 reload）；可指定嵌入子白板路径 */
+  renameCard: async (cardName, newName, boardPath) => {
     const { currentBoard } = get()
-    if (!currentBoard) return false
+    const targetPath = boardPath || currentBoard?.path
+    if (!targetPath) return false
 
     // 名称相同，不需要操作
     if (cardName === newName) return true
 
     try {
+      const isCurrentBoard = !!currentBoard && normalizePath(currentBoard.path) === normalizePath(targetPath)
+      // 当前白板使用内存中的最新数据，嵌入子白板从磁盘读取
+      const targetBoard = isCurrentBoard ? currentBoard : await loadBoard(targetPath)
+
       // 查找卡片
-      const card = currentBoard.cards.find(c => c.name === cardName)
+      const card = targetBoard.cards.find(c => c.name === cardName)
       if (!card) return false
 
       // 1. 重命名物理文件（看板卡片没有物理文件，跳过）
       if (card.type !== 'kanban') {
-        const oldPath = `${currentBoard.path}/${cardName}`
-        const newPath = `${currentBoard.path}/${newName}`
+        const oldPath = `${targetBoard.path}/${cardName}`
+        const newPath = `${targetBoard.path}/${newName}`
         const success = await renameFile(oldPath, newPath)
         if (!success) return false
       }
 
       // 2. 更新内存中的所有引用
       // 2a. 更新卡片名称
-      const cards = currentBoard.cards.map(c =>
+      const cards = targetBoard.cards.map(c =>
         c.name === cardName ? { ...c, name: newName } : c
       )
 
       // 2b. 更新看板引用（看板标题不变，只更新 cardNames）
-      const kanbans = (currentBoard.kanbans || []).map(k => ({
+      const kanbans = (targetBoard.kanbans || []).map(k => ({
         ...k,
         cardNames: (k.cardNames || []).map(name => name === cardName ? newName : name),
       }))
 
       // 2c. 更新连线引用
-      const links = (currentBoard.links || []).map(link => ({
+      const links = (targetBoard.links || []).map(link => ({
         ...link,
         fromCard: link.fromCard === cardName ? newName : link.fromCard,
         toCard: link.toCard === cardName ? newName : link.toCard,
       }))
 
       // 3. 保存并更新状态
-      const newBoard = { ...currentBoard, cards, kanbans, links }
-      saveBoardData(currentBoard.path, newBoard)
+      const newBoard = { ...targetBoard, cards, kanbans, links }
 
-      pushHistory({
-        cards: newBoard.cards,
-        kanbans: newBoard.kanbans || [],
-        links: newBoard.links
-      })
-
-      set({ currentBoard: newBoard })
+      if (isCurrentBoard) {
+        await saveBoardData(targetBoard.path, newBoard)
+        pushHistory({
+          cards: newBoard.cards,
+          kanbans: newBoard.kanbans || [],
+          links: newBoard.links
+        })
+        set({ currentBoard: newBoard })
+      } else {
+        await saveBoardDataImmediate(targetPath, newBoard)
+        // 通知该嵌入白板静默刷新
+        get().invalidateBoard(targetPath)
+      }
 
       // 4. 刷新工作区项目列表
       await get().refreshWorkspaceItems()

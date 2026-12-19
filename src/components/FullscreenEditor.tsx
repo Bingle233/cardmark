@@ -10,14 +10,14 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useUIStore, useBoardStore } from '@/stores'
-import { getTypeIcon, ExpandIcon, CollapseIcon, CloseIcon } from '@/utils/icons'
+import { getTypeIcon, CloseIcon } from '@/utils/icons'
 import MarkdownContent from './Card/contents/MarkdownContent'
 import ImageContent from './Card/contents/ImageContent'
 import TextContent from './Card/contents/TextContent'
 
 export default function FullscreenEditor() {
-  const { fullscreenCard, closeFullscreen } = useUIStore()
-  const { currentBoard, updateCardDisplayMode, renameCard } = useBoardStore()
+  const { fullscreenCard, fullscreenClosing, closeFullscreen, finishCloseFullscreen } = useUIStore()
+  const { currentBoard, renameCard } = useBoardStore()
   
   const [isEditingLabel, setIsEditingLabel] = useState(false)
   const [label, setLabel] = useState('')
@@ -50,6 +50,17 @@ export default function FullscreenEditor() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [fullscreenCard, closeFullscreen])
   
+  // 关闭动画结束后真正卸载全屏（动画期间遮罩仍挂载以拦截点击）
+  useEffect(() => {
+    if (!fullscreenClosing) return
+    
+    const timer = setTimeout(() => {
+      finishCloseFullscreen()
+    }, 300)
+    
+    return () => clearTimeout(timer)
+  }, [fullscreenClosing, finishCloseFullscreen])
+  
   // 标签变更
   const handleLabelChange = useCallback(async (newLabel: string) => {
     if (!currentBoard || !card) return
@@ -67,13 +78,6 @@ export default function FullscreenEditor() {
     setIsEditingLabel(false)
   }, [renameCard, card])
   
-  // 切换显示模式
-  const toggleDisplayMode = useCallback(() => {
-    if (!card) return
-    const newMode = card.displayMode === 'compact' ? 'expanded' : 'compact'
-    updateCardDisplayMode(card.name, newMode)
-  }, [card, updateCardDisplayMode])
-  
   // 不显示
   if (!fullscreenCard || !card) return null
   
@@ -84,7 +88,7 @@ export default function FullscreenEditor() {
   const TypeIcon = getTypeIcon(card.type)
   
   return (
-    <div className="fixed inset-0 z-[9999] flex flex-col bg-cream-50">
+    <div className={`fixed inset-0 z-[9999] flex flex-col bg-cream-50 transition-opacity duration-300 ${fullscreenClosing ? 'opacity-0' : 'opacity-100'}`}>
       {/* 标题栏 */}
       <div className="h-11 border-b border-ui-border flex items-center px-4 bg-cream-100 shrink-0">
         <TypeIcon className="w-5 h-5 text-cream-400 mr-2" />
@@ -120,16 +124,6 @@ export default function FullscreenEditor() {
         
         {/* 操作按钮 */}
         <div className="flex items-center gap-2">
-          {/* 显示模式切换 */}
-          <button
-            onClick={toggleDisplayMode}
-            className="px-3 py-1 bg-cream-50 border border-ui-border hover:bg-cream-200 rounded-md text-sm font-medium text-cream-600 transition-colors flex items-center gap-1"
-            title={card.displayMode === 'compact' ? '展开' : '折叠'}
-          >
-            {card.displayMode === 'compact' ? <ExpandIcon className="w-4 h-4" /> : <CollapseIcon className="w-4 h-4" />}
-            {card.displayMode === 'compact' ? '展开' : '折叠'}
-          </button>
-          
           {/* 关闭按钮 */}
           <button
             onClick={closeFullscreen}

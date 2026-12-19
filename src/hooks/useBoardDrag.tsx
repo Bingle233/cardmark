@@ -133,6 +133,10 @@ interface UseBoardDragOptions {
   setSelectedCard: (name: string) => void
   /** 更新卡片位置方法 */
   doUpdateCardPosition: (cardName: string, x: number, y: number, skipSave: boolean) => void
+  /** 将卡片加入当前白板的看板（嵌入子白板传入本地实现，根白板默认使用 store 操作） */
+  addCardToKanban?: (kanbanId: string, cardName: string, insertIndex?: number) => void
+  /** 从当前白板的看板移出卡片（嵌入子白板传入本地实现，根白板默认使用 store 操作） */
+  removeCardFromKanban?: (kanbanId: string, cardName: string, dropPosition?: { x: number; y: number }) => void
   /** 当前选中的卡片列表（用于多卡片拖拽） */
   selectedCards: string[]
 }
@@ -146,6 +150,8 @@ export function useBoardDrag({
   sourceAccumulatedZoom,
   setSelectedCard,
   doUpdateCardPosition,
+  addCardToKanban: addCardToKanbanOverride,
+  removeCardFromKanban: removeCardFromKanbanOverride,
   selectedCards,
 }: UseBoardDragOptions): {
   dragState: DragState | null
@@ -160,7 +166,15 @@ export function useBoardDrag({
   /** 外部拖拽注入方法（供侧边栏/看板拖出使用） */
   startExternalDrag: (params: ExternalDragParams) => void
 } {
-  const { moveCardToContainer, addCardToKanban } = useBoardStore()
+  const {
+    moveCardToContainer,
+    addCardToKanban: storeAddCardToKanban,
+    removeCardFromKanban: storeRemoveCardFromKanban,
+  } = useBoardStore()
+
+  // 嵌入子白板的看板操作由其本地数据实现；根白板直接使用 store 操作
+  const addCardToKanban = addCardToKanbanOverride ?? storeAddCardToKanban
+  const removeCardFromKanban = removeCardFromKanbanOverride ?? storeRemoveCardFromKanban
   
   // 从 uiStore 获取看板高亮全局状态
   const targetKanbanId = useUIStore((s) => s.targetKanbanId)
@@ -619,11 +633,16 @@ export function useBoardDrag({
             currentBoardPath
           )
           
-          // 1. 释放在看板区域 → 加入看板
+          // 1. 释放在看板区域 → 加入看板（支持嵌入子白板里的看板）
           if (targets.targetKanbanId) {
-            const board = useBoardStore.getState().currentBoard
-            if (board && !normalizePath(isFromSidebar.filePath).startsWith(normalizePath(board.path) + '/')) {
-              const moved = await moveFile(normalizePath(isFromSidebar.filePath), normalizePath(board.path))
+            // 目标看板所属的白板：优先取鼠标所在容器，没有容器信息时回退到当前白板
+            const targetBoardPath = normalizePath(targets.targetContainer?.containerId || currentBoardPath)
+            const isCurrentTargetBoard = targetBoardPath === normalizePath(currentBoardPath)
+            const filePathNorm = normalizePath(isFromSidebar.filePath)
+
+            // 文件不在目标白板目录时，先移入该目录
+            if (!filePathNorm.startsWith(targetBoardPath + '/')) {
+              const moved = await moveFile(filePathNorm, targetBoardPath)
               if (!moved) {
                 console.error('移动文件到白板目录失败:', isFromSidebar.filePath)
                 // 刷新侧边栏列表（文件可能已被移动）
@@ -647,31 +666,42 @@ export function useBoardDrag({
               }
             }
 
-            // 侧边栏拖入的文件不在 currentBoard.cards 中，需要先创建 CardLayout
-            const latestBoard = useBoardStore.getState().currentBoard
-            if (latestBoard) {
-              const existingCard = latestBoard.cards.find(c => c.name === isFromSidebar.fileName)
-              if (!existingCard) {
-                // 创建卡片记录并添加到白板数据
-                const newCard: CardLayout = {
-                  name: isFromSidebar.fileName,
-                  type: isFromSidebar.fileType,
-                  x: 0,
-                  y: 0,
-                  width: DEFAULT_CARD_SIZE.compact.width,
-                  height: DEFAULT_CARD_SIZE.compact.height,
-                  displayMode: 'compact',
-                }
+            // 侧边栏拖入的文件不在目标白板的 cards 中时，需要先创建 CardLayout
+            const newCard: CardLayout = {
+              name: isFromSidebar.fileName,
+              type: isFromSidebar.fileType,
+              x: 0,
+              y: 0,
+              width: DEFAULT_CARD_SIZE.compact.width,
+              height: DEFAULT_CARD_SIZE.compact.height,
+              displayMode: 'compact',
+            }
+
+            if (isCurrentTargetBoard) {
+              const latestBoard = useBoardStore.getState().currentBoard
+              if (latestBoard && !latestBoard.cards.some(c => c.name === isFromSidebar.fileName)) {
                 const newBoard = { ...latestBoard, cards: [...latestBoard.cards, newCard] }
                 await saveBoardDataImmediate(latestBoard.path, newBoard)
                 useBoardStore.setState({ currentBoard: newBoard })
               }
+            } else {
+              const targetBoard = await loadBoard(targetBoardPath)
+              if (!targetBoard.cards.some(c => c.name === isFromSidebar.fileName)) {
+                const newBoard = { ...targetBoard, cards: [...targetBoard.cards, newCard] }
+                await saveBoardDataImmediate(targetBoardPath, newBoard)
+                // 通知目标子白板刷新
+                useBoardStore.getState().invalidateBoard(targetBoardPath)
+              }
             }
 
-            // 加入看板，传入拖拽过程中计算的插入位置（从 UI Store 实时读取，避免闭包过时值）
-            const { addCardToKanban: storeAdd } = useBoardStore.getState()
+            // 加入目标看板（拖拽过程中的插入位置存在 UI Store 中）
             const insertIdx = useUIStore.getState().kanbanInsertIndex ?? undefined
-            storeAdd(targets.targetKanbanId, isFromSidebar.fileName, insertIdx)
+            await useBoardStore.getState().addCardToKanbanInBoard(
+              targetBoardPath,
+              targets.targetKanbanId,
+              isFromSidebar.fileName,
+              insertIdx
+            )
             await useBoardStore.getState().refreshWorkspaceItems()
           }
           // 2. 释放在侧边栏白板项 → 移动文件
@@ -864,7 +894,7 @@ export function useBoardDrag({
         
         // ========== 看板来源的拖拽释放 ==========
         if (currentDragState.isFromKanban) {
-          const { removeCardFromKanban: storeRemoveCardFromKanban, removeCardRecord } = useBoardStore.getState()
+          const { removeCardRecord } = useBoardStore.getState()
           
           // 检查鼠标释放位置是否仍在原来看板内容区域内 — 如果是，取消拖拽（不移出卡片）
           const sourceKanbanEl = document.querySelector(`[data-card-name="${currentDragState.isFromKanban}"][data-card-type="kanban"]`)
@@ -940,7 +970,56 @@ export function useBoardDrag({
               }
             }
           }
-          // 3. 释放在白板画布/子白板容器
+          // 3. 释放在另一个看板内 → 移入目标看板（包括嵌入子白板中的看板）
+          else if (
+            targets.targetKanbanId &&
+            targets.targetKanbanId !== currentDragState.isFromKanban
+          ) {
+            const targetKanbanId = targets.targetKanbanId
+            const targetKanbanEl = document.querySelector(
+              `[data-card-name="${targetKanbanId}"][data-card-type="kanban"]`
+            )
+            const targetKanbanContentEl = targetKanbanEl?.querySelector('[data-kanban-content]') as HTMLElement | null
+            // 用松手时的鼠标位置重新计算插入序号，与拖拽过程中的指示线保持一致
+            const insertIdx = targetKanbanContentEl
+              ? calculateKanbanInsertIndex(targetKanbanContentEl, e.clientY) ?? undefined
+              : undefined
+
+            const targetContainer = targets.targetContainer
+            if (targetContainer && targetContainer.containerId !== currentBoardPath) {
+              // 跨白板：先移动文件与卡片数据到目标白板，再加入目标看板
+              const dropPosition = calculateCrossContainerDropPosition({
+                mouseScreenX: e.clientX,
+                mouseScreenY: e.clientY,
+                targetContainerId: targetContainer.containerId,
+                targetContainerElement: targetContainer.containerElement,
+                targetViewport: targetContainer.viewport,
+                sourceInfo: {
+                  accumulatedZoom: currentDragState.sourceZoom,
+                  offsetX: currentDragState.offsetX,
+                  offsetY: currentDragState.offsetY,
+                  screenPixelWidth: currentDragState.screenWidth,
+                  screenPixelHeight: currentDragState.screenHeight,
+                },
+              })
+              await moveCardToContainer(
+                currentDragState.draggedId,
+                targetContainer.containerId,
+                {
+                  x: dropPosition.x,
+                  y: dropPosition.y,
+                  width: dropPosition.width,
+                  height: dropPosition.height,
+                },
+                isEmbedded ? currentBoardPath : undefined,
+                { kanbanId: targetKanbanId, insertIndex: insertIdx }
+              )
+            } else {
+              // 同一白板内：直接转移看板归属
+              addCardToKanban(targetKanbanId, currentDragState.draggedId, insertIdx)
+            }
+          }
+          // 4. 释放在白板画布/子白板容器
           else {
             const targetContainer = targets.targetContainer
             
@@ -986,11 +1065,10 @@ export function useBoardDrag({
                   },
                   isEmbedded ? currentBoardPath : undefined
                 )
-                // 同时从看板移除
-                storeRemoveCardFromKanban(currentDragState.isFromKanban, currentDragState.draggedId)
+                // moveCardToContainer 已从源白板（含源看板）移除卡片，无需再次移出看板
               } else {
                 // 同白板：从看板移出并设置位置
-                storeRemoveCardFromKanban(currentDragState.isFromKanban, currentDragState.draggedId, {
+                removeCardFromKanban(currentDragState.isFromKanban, currentDragState.draggedId, {
                   x: dropPosition.x,
                   y: dropPosition.y,
                 })
@@ -1137,7 +1215,17 @@ export function useBoardDrag({
                 ? findKanbanAtPosition(e.clientX, e.clientY, currentDragState.draggedId)
                 : null
 
-              // 先移动卡片到目标白板
+              // 计算目标看板内的插入位置
+              let kanbanInsertIdx: number | undefined
+              if (kanbanDropTarget) {
+                const kanbanEl = document.querySelector(`[data-card-name="${kanbanDropTarget}"][data-card-type="kanban"]`)
+                const contentEl = kanbanEl?.querySelector('[data-kanban-content]') as HTMLElement | null
+                if (contentEl) {
+                  kanbanInsertIdx = calculateKanbanInsertIndex(contentEl, e.clientY) ?? undefined
+                }
+              }
+
+              // 移动卡片到目标白板；若释放在看板上，同时写入看板归属（一次性保存）
               await moveCardToContainer(
                 currentDragState.draggedId, 
                 effectiveTargetContainer.containerId, 
@@ -1147,19 +1235,11 @@ export function useBoardDrag({
                   width: dropPosition.width,
                   height: dropPosition.height,
                 },
-                isEmbedded ? currentBoardPath : undefined
+                isEmbedded ? currentBoardPath : undefined,
+                kanbanDropTarget
+                  ? { kanbanId: kanbanDropTarget, insertIndex: kanbanInsertIdx }
+                  : undefined
               )
-
-              // 如果释放在看板上，将卡片加入看板
-              if (kanbanDropTarget) {
-                let insertIdx: number | undefined
-                const kanbanEl = document.querySelector(`[data-card-name="${kanbanDropTarget}"][data-card-type="kanban"]`)
-                const contentEl = kanbanEl?.querySelector('[data-kanban-content]') as HTMLElement | null
-                if (contentEl) {
-                  insertIdx = calculateKanbanInsertIndex(contentEl, e.clientY) ?? undefined
-                }
-                addCardToKanban(kanbanDropTarget, currentDragState.draggedId, insertIdx)
-              }
             } else {
               // 同容器内移动 — 检查是否释放在看板区域
               const droppedCard = effectiveBoard?.cards.find(c => c.name === currentDragState.draggedId)
@@ -1264,7 +1344,7 @@ export function useBoardDrag({
         rafIdRef.current = 0
       }
     }
-  }, [effectiveBoard, currentBoardPath, sourceAccumulatedZoom, doUpdateCardPosition, moveCardToContainer, addCardToKanban, isEmbedded, containerRef, viewportRef, processMouseMove, removeGhost])
+  }, [effectiveBoard, currentBoardPath, sourceAccumulatedZoom, doUpdateCardPosition, moveCardToContainer, addCardToKanban, removeCardFromKanban, isEmbedded, containerRef, viewportRef, processMouseMove, removeGhost])
   
   return {
     dragState,

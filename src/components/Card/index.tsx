@@ -110,7 +110,7 @@ function Card({
     // 名称没变化，不操作
     if (newName === card.name) return
     
-    await renameCard(card.name, newName)
+    await renameCard(card.name, newName, boardPath)
   }
   
   // 切换显示模式：优先使用 prop 回调，否则使用 store
@@ -169,7 +169,7 @@ function Card({
   
   // 锚点拖拽开始创建连线
   const handleStartLink = (cardName: string, direction: AnchorDirection) => {
-    startCreatingLink(cardName, direction)
+    startCreatingLink(cardName, direction, boardPath)
   }
   
   // 点击空白处关闭右键菜单（使用 mousedown capture，参考 CardHeader blur 修复）

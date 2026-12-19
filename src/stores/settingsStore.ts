@@ -4,6 +4,25 @@ import { persist } from 'zustand/middleware'
 /** 悬浮预览窗口定位模式 */
 export type HoverPreviewPositionMode = 'follow-board' | 'fixed-screen'
 
+/** 悬浮预览触发延迟默认值（毫秒） */
+export const HOVER_PREVIEW_TRIGGER_DELAY_DEFAULT = 300
+/** 悬浮预览触发延迟最小值（毫秒） */
+export const HOVER_PREVIEW_TRIGGER_DELAY_MIN = 0
+/** 悬浮预览触发延迟最大值（毫秒） */
+export const HOVER_PREVIEW_TRIGGER_DELAY_MAX = 1000
+/** 悬浮预览关闭延迟默认值（毫秒） */
+export const HOVER_PREVIEW_CLOSE_DELAY_DEFAULT = 600
+/** 悬浮预览关闭延迟最小值（毫秒） */
+export const HOVER_PREVIEW_CLOSE_DELAY_MIN = 200
+/** 悬浮预览关闭延迟最大值（毫秒） */
+export const HOVER_PREVIEW_CLOSE_DELAY_MAX = 2000
+
+/** 将数值限制在指定区间内，非法值回退为默认值 */
+function clampNumber(value: number, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || Number.isNaN(value)) return fallback
+  return Math.round(Math.min(max, Math.max(min, value)))
+}
+
 /** 白板背景类型 */
 export type BoardBackground = 'grid' | 'dot' | 'solid'
 
@@ -95,6 +114,16 @@ interface SettingsState {
   /** 设置悬浮预览定位模式 */
   setHoverPreviewPositionMode: (mode: HoverPreviewPositionMode) => void
   
+  /** 悬浮预览触发延迟（毫秒），鼠标停留在卡片上多久后弹出预览 */
+  hoverPreviewTriggerDelay: number
+  /** 设置悬浮预览触发延迟 */
+  setHoverPreviewTriggerDelay: (delay: number) => void
+  
+  /** 悬浮预览失焦关闭延迟（毫秒），鼠标离开后多久自动关闭预览 */
+  hoverPreviewCloseDelay: number
+  /** 设置悬浮预览失焦关闭延迟 */
+  setHoverPreviewCloseDelay: (delay: number) => void
+  
   /** 调试模式启用状态 */
   debugModeEnabled: boolean
   /** 设置调试模式启用状态 */
@@ -126,6 +155,26 @@ export const useSettingsStore = create<SettingsState>()(
       hoverPreviewPositionMode: 'follow-board',
       setHoverPreviewPositionMode: (mode) => set({ hoverPreviewPositionMode: mode }),
       
+      hoverPreviewTriggerDelay: HOVER_PREVIEW_TRIGGER_DELAY_DEFAULT,
+      setHoverPreviewTriggerDelay: (delay) => set({
+        hoverPreviewTriggerDelay: clampNumber(
+          delay,
+          HOVER_PREVIEW_TRIGGER_DELAY_MIN,
+          HOVER_PREVIEW_TRIGGER_DELAY_MAX,
+          HOVER_PREVIEW_TRIGGER_DELAY_DEFAULT
+        ),
+      }),
+      
+      hoverPreviewCloseDelay: HOVER_PREVIEW_CLOSE_DELAY_DEFAULT,
+      setHoverPreviewCloseDelay: (delay) => set({
+        hoverPreviewCloseDelay: clampNumber(
+          delay,
+          HOVER_PREVIEW_CLOSE_DELAY_MIN,
+          HOVER_PREVIEW_CLOSE_DELAY_MAX,
+          HOVER_PREVIEW_CLOSE_DELAY_DEFAULT
+        ),
+      }),
+      
       debugModeEnabled: false,
       setDebugModeEnabled: (enabled) => set({ debugModeEnabled: enabled }),
       
@@ -140,6 +189,26 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'cardmark-settings',
+      // 合并持久化状态时校验延迟数值，兼容旧版本数据或非法值
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState ?? {}) as Partial<SettingsState>
+        return {
+          ...currentState,
+          ...persisted,
+          hoverPreviewTriggerDelay: clampNumber(
+            persisted.hoverPreviewTriggerDelay ?? currentState.hoverPreviewTriggerDelay,
+            HOVER_PREVIEW_TRIGGER_DELAY_MIN,
+            HOVER_PREVIEW_TRIGGER_DELAY_MAX,
+            HOVER_PREVIEW_TRIGGER_DELAY_DEFAULT
+          ),
+          hoverPreviewCloseDelay: clampNumber(
+            persisted.hoverPreviewCloseDelay ?? currentState.hoverPreviewCloseDelay,
+            HOVER_PREVIEW_CLOSE_DELAY_MIN,
+            HOVER_PREVIEW_CLOSE_DELAY_MAX,
+            HOVER_PREVIEW_CLOSE_DELAY_DEFAULT
+          ),
+        }
+      },
     }
   )
 )

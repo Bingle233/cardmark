@@ -17,7 +17,7 @@
  */
 
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
-import { CardLayout, HEADER_HEIGHT, DEFAULT_CARD_SIZE } from '@/types'
+import { Board, CardLayout, DisplayMode, Kanban, HEADER_HEIGHT, DEFAULT_CARD_SIZE } from '@/types'
 import { useBoardStore, useUIStore } from '@/stores'
 import { useCardResize, RESIZE_HANDLES } from '@/hooks'
 import { useDragGhost } from '@/hooks/useDragGhost'
@@ -67,6 +67,16 @@ interface KanbanCardProps {
   startExternalDrag?: (params: ExternalDragParams) => void
   /** 当前白板的源容器累计缩放 */
   sourceAccumulatedZoom?: number
+  /** 所属白板数据（嵌入子白板传入 localBoard；不传时回退到 store.currentBoard） */
+  boardData?: Board | null
+  /** 看板更新实现（嵌入子白板传本地实现；不传时使用 store 操作） */
+  onUpdateKanban?: (kanbanId: string, updatedKanban: Partial<Kanban>) => void
+  /** 卡片显示模式更新实现（嵌入子白板传本地实现；不传时使用 store 操作） */
+  onUpdateCardDisplayMode?: (cardName: string, displayMode: DisplayMode) => void
+  /** 将卡片移出看板的实现（嵌入子白板传本地实现；不传时使用 store 操作） */
+  onRemoveCardFromKanban?: (kanbanId: string, cardName: string, dropPosition?: { x: number; y: number }) => void
+  /** 卡片位置更新实现（嵌入子白板传本地实现；不传时使用 store 操作） */
+  onUpdateCardPosition?: (cardName: string, x: number, y: number, skipSave: boolean) => void
 }
 
 /** 右键菜单项 */
@@ -91,15 +101,35 @@ export default function KanbanCard({
   isSidebarDragOver = false,
   startExternalDrag,
   sourceAccumulatedZoom = 1,
+  boardData: boardDataProp,
+  onUpdateKanban: onUpdateKanbanProp,
+  onUpdateCardDisplayMode: onUpdateCardDisplayModeProp,
+  onRemoveCardFromKanban: onRemoveCardFromKanbanProp,
+  onUpdateCardPosition: onUpdateCardPositionProp,
 }: KanbanCardProps) {
-  const { currentBoard, updateKanban, updateCardDisplayMode, removeCardFromKanban, deleteCard, renameCard } = useBoardStore()
+  const {
+    currentBoard,
+    updateKanban: updateKanbanStore,
+    updateCardDisplayMode: updateCardDisplayModeStore,
+    removeCardFromKanban: removeCardFromKanbanStore,
+    updateCardPosition: updateCardPositionStore,
+    deleteCard,
+    renameCard,
+  } = useBoardStore()
+
+  // 嵌入子白板使用传入的本地白板数据与本地操作；根白板回退到 store
+  const boardData = boardDataProp ?? currentBoard
+  const updateKanban = onUpdateKanbanProp ?? updateKanbanStore
+  const updateCardDisplayMode = onUpdateCardDisplayModeProp ?? updateCardDisplayModeStore
+  const removeCardFromKanban = onRemoveCardFromKanbanProp ?? removeCardFromKanbanStore
+  const updateCardPosition = onUpdateCardPositionProp ?? updateCardPositionStore
   
   // 找到对应的看板数据
   const kanban = useMemo(() => {
-    if (!currentBoard) return null
+    if (!boardData) return null
     const kanbanId = card.annotation?.label || card.name
-    return currentBoard.kanbans?.find(k => k.id === kanbanId) || null
-  }, [currentBoard, card])
+    return boardData.kanbans?.find(k => k.id === kanbanId) || null
+  }, [boardData, card])
 
   // 看板内容区域 ref
   const contentRef = useRef<HTMLDivElement>(null)
@@ -144,10 +174,7 @@ export default function KanbanCard({
     initialY: card.y,
     onSizeChange: onSizeChange || (() => {}),
     onPositionChange: (newX, newY) => {
-      const { currentBoard, updateCardPosition } = useBoardStore.getState()
-      if (currentBoard) {
-        updateCardPosition(card.name, newX, newY, true)
-      }
+      updateCardPosition(card.name, newX, newY, true)
     },
   })
 
@@ -158,14 +185,14 @@ export default function KanbanCard({
     if (itemCount === 0) return KANBAN_MIN_HEIGHT
     let totalHeight = KANBAN_PADDING
     for (const name of kanban.cardNames) {
-      const cardInfo = currentBoard?.cards.find(c => c.name === name)
+      const cardInfo = boardData?.cards.find(c => c.name === name)
       const isCollapsed = cardInfo?.displayMode === 'compact'
       totalHeight += isCollapsed ? ITEM_COLLAPSED_HEIGHT : ITEM_EXPANDED_MIN_HEIGHT
       totalHeight += 4 // gap
     }
     totalHeight += KANBAN_PADDING
     return Math.max(totalHeight + HEADER_HEIGHT, KANBAN_MIN_HEIGHT)
-  }, [kanban, currentBoard])
+  }, [kanban, boardData])
 
   // 实际使用高度：用户设定的 card.height 和自适应高度取较大值
   const effectiveHeight = Math.max(card.height, autoHeight)
@@ -178,21 +205,21 @@ export default function KanbanCard({
 
   // 删除看板
   const handleDeleteKanban = useCallback(() => {
-    deleteCard(card.name)
-  }, [card.name, deleteCard])
+    deleteCard(card.name, boardPath)
+  }, [card.name, boardPath, deleteCard])
 
   // 获取卡片信息
   const getCardInfo = useCallback((cardName: string) => {
-    return currentBoard?.cards.find(c => c.name === cardName)
-  }, [currentBoard])
+    return boardData?.cards.find(c => c.name === cardName)
+  }, [boardData])
 
   // 展开/折叠切换（操作卡片本身的 displayMode 属性）
   const toggleItemCollapse = useCallback((cardName: string) => {
-    const cardInfo = currentBoard?.cards.find(c => c.name === cardName)
+    const cardInfo = boardData?.cards.find(c => c.name === cardName)
     if (!cardInfo) return
     const newMode = cardInfo.displayMode === 'compact' ? 'expanded' : 'compact'
     updateCardDisplayMode(cardName, newMode)
-  }, [currentBoard, updateCardDisplayMode])
+  }, [boardData, updateCardDisplayMode])
 
   // 全部折叠
   const collapseAll = useCallback(() => {
@@ -270,7 +297,7 @@ export default function KanbanCard({
           drag.ghostHeight = itemRect?.height || DEFAULT_CARD_SIZE.compact.height
           
           const dragItem = kanban?.cardNames[drag.fromIndex]
-          const cardInfo = dragItem ? currentBoard?.cards.find(c => c.name === dragItem) : null
+          const cardInfo = dragItem ? boardData?.cards.find(c => c.name === dragItem) : null
           createGhost({
             label: dragItem?.replace(/\.[^.]+$/, '') || '',
             cardType: cardInfo?.type || 'text',
@@ -307,7 +334,7 @@ export default function KanbanCard({
           removeGhost()
           
           const dragItem = kanban.cardNames[drag.fromIndex]
-          const cardInfo = dragItem ? currentBoard?.cards.find(c => c.name === dragItem) : null
+          const cardInfo = dragItem ? boardData?.cards.find(c => c.name === dragItem) : null
           
           // 使用卡片实际的展开状态
           const actualDisplayMode = cardInfo?.displayMode || 'compact'
@@ -452,7 +479,7 @@ export default function KanbanCard({
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
     }
-  }, [kanban, removeCardFromKanban, saveKanban, createGhost, updateGhostPosition, removeGhost, currentBoard, startExternalDrag])
+  }, [kanban, removeCardFromKanban, saveKanban, createGhost, updateGhostPosition, removeGhost, boardData, startExternalDrag])
 
   // Escape 取消拖拽
   useEffect(() => {
@@ -501,7 +528,7 @@ export default function KanbanCard({
       })
       items.push({
         label: '删除卡片',
-        action: () => { deleteCard(cardName); setContextMenu(null) },
+        action: () => { deleteCard(cardName, boardPath); setContextMenu(null) },
         danger: true,
       })
     } else {
@@ -516,7 +543,7 @@ export default function KanbanCard({
       })
     }
     return items
-  }, [kanban, deleteCard, handleDeleteKanban])
+  }, [kanban, boardPath, deleteCard, handleDeleteKanban])
 
   // 右键菜单 ref
   const menuRef = useRef<HTMLDivElement>(null)
@@ -573,8 +600,8 @@ export default function KanbanCard({
 
   // ============== 连线锚点 ==============
   const handleStartLink = useCallback((cardName: string, direction: AnchorDirection) => {
-    useUIStore.getState().startCreatingLink(cardName, direction)
-  }, [])
+    useUIStore.getState().startCreatingLink(cardName, direction, boardPath)
+  }, [boardPath])
 
   // ============== 渲染 ==============
   return (
@@ -673,7 +700,7 @@ export default function KanbanCard({
                       const ext = cardName.match(/\.[^.]+$/)?.[0] || ''
                       const newName = newLabel + ext
                       if (newName !== cardName) {
-                        renameCard(cardName, newName)
+                        renameCard(cardName, newName, boardPath)
                       }
                     }}
                     onToggleDisplayMode={() => toggleItemCollapse(cardName)}

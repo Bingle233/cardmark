@@ -42,6 +42,9 @@ export type { TargetContainerResult, AllTargetsResult } from './dragUtils'
 
 export { findAllTargetsAtPosition } from './dragUtils'
 
+// 看板数据操作
+export { updateKanbanOnBoard, addCardToKanbanOnBoard, removeCardFromKanbanOnBoard } from './boardKanban'
+
 // 卡片辅助函数
 export {
   getCardIcon,
